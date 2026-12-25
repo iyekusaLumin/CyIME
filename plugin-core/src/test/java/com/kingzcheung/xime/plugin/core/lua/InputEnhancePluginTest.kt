@@ -466,6 +466,10 @@ class InputEnhancePluginTest {
                 end
                 run("valid", 71, "whrm", true, false)
                 run("fourCodesThreeInitials", 71, "bfqi", true, false)
+                run("beoaRepeatA", 65, "beoa", true, false)
+                run("svmeRepeatA", 65, "svme", true, false)
+                run("whrmAppendA", 65, "whrm", true, false)
+                run("whrmaAppendA", 65, "whrma", true, false)
                 run("repeatW", 87, "zlvv", true, false)
                 run("poppingOff", 87, "zlvv", false, false)
                 run("oDigit", 49, "o4f60", true, false)
@@ -478,12 +482,22 @@ class InputEnhancePluginTest {
                 """.trimIndent(),
                 "@snow_capitals_test",
             ).call()
-            // 四码后插件自己把大写转小写追加并消费按键，不依赖 Snow 版本的 abbreviation 守卫。
+            // 声母数 >= 4 时，插件自己把大写转小写追加并消费按键，不依赖 Snow 版本的 abbreviation 守卫。
             assertEquals(1, results.get("valid").toint())
             assertEquals("g", results.get("valid_push").tojstring())
-            // Snow v0.3.14 的四码阈值是「至少四个小写字母」，不是「四个声母」。
-            assertEquals(1, results.get("fourCodesThreeInitials").toint())
-            assertEquals("g", results.get("fourCodesThreeInitials_push").tojstring())
+            // bfqi 虽然四个小写字母，但只有 b/f/q 三个声母，大写应留给重复规则。
+            assertEquals(2, results.get("fourCodesThreeInitials").toint())
+            assertEquals("", results.get("fourCodesThreeInitials_push").tojstring())
+            // beoa 只有 1 个声母、svme 只有 3 个声母：大写 A 不能续码，必须放行给重复（笨笨 / 为什么为什么）。
+            assertEquals(2, results.get("beoaRepeatA").toint())
+            assertEquals("", results.get("beoaRepeatA_push").tojstring())
+            assertEquals(2, results.get("svmeRepeatA").toint())
+            assertEquals("", results.get("svmeRepeatA_push").tojstring())
+            // whrm 有 4 个声母：大写 A 转小写 a 续码（whrma → 中华人民啊）；whrma 仍含 4 个声母，继续可续码。
+            assertEquals(1, results.get("whrmAppendA").toint())
+            assertEquals("a", results.get("whrmAppendA_push").tojstring())
+            assertEquals(1, results.get("whrmaAppendA").toint())
+            assertEquals("a", results.get("whrmaAppendA_push").tojstring())
             // 用户案例：zlvv 首选「再来试试」后按 W，应是 zlvvw 的续码，不能走 W 重复。
             assertEquals(1, results.get("repeatW").toint())
             assertEquals("w", results.get("repeatW_push").tojstring())
