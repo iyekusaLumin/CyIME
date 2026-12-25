@@ -339,7 +339,18 @@ class InputEnhancePluginTest {
             assertTrue(host.files.getValue("lua/cyime_input_enhance/bootstrap.lua")
                 .contains("if result == kPassThrough then return kNoop end"))
 
-            rt.setFeature(store, "snow_capitals", false)
+            // 4 码满后必须先调用 snow_capitals；即使同时开着重复/插入/大写直出，
+            // 它也返回 PassThrough 截断插件链，让冰雪四拼自己处理后续大写。
+            for (feature in listOf("repeat_rules", "insert_repeat", "uppercase_commit")) {
+                rt.setFeature(store, feature, true)
+            }
+            val withAll = host.files.getValue("lua/cyime_input_enhance/config.lua")
+            assertTrue(withAll.contains("order = { \"snow_capitals\", \"repeat_rules\", \"insert_repeat\", \"uppercase_commit\" }"))
+            assertTrue(withAll.contains("uppercase_fallback = true"))
+
+            for (feature in listOf("snow_capitals", "repeat_rules", "insert_repeat", "uppercase_commit")) {
+                rt.setFeature(store, feature, false)
+            }
             assertEquals("off", host.capitals["rime_ice"])
             assertFalse(host.files.keys.any { it.startsWith("lua/cyime_input_enhance/") })
         } finally {
@@ -348,7 +359,7 @@ class InputEnhancePluginTest {
     }
 
     @Test
-    fun `snow capitals lua passes only uppercase inside a four-initial popping code`() {
+    fun `snow capitals lua passes only uppercase inside a four-code popping input`() {
         val host = FakeRimeHost(baseFiles)
         val store = MemoryConfigStore()
         val rt = newRuntime(host, store)
@@ -392,6 +403,7 @@ class InputEnhancePluginTest {
                 end
                 return {
                   valid = call(71, "whrm", true, false),
+                  fourCodesThreeInitials = call(71, "bfqi", true, false),
                   short = call(71, "whr", true, false),
                   lower = call(103, "whrm", true, false),
                   off = call(71, "whrm", false, false),
@@ -401,6 +413,8 @@ class InputEnhancePluginTest {
                 "@snow_capitals_test",
             ).call()
             assertEquals(3, results.get("valid").toint())
+            // Snow v0.3.14 的四码阈值是「至少四个小写字母」，不是「四个声母」。
+            assertEquals(3, results.get("fourCodesThreeInitials").toint())
             assertEquals(2, results.get("short").toint())
             assertEquals(2, results.get("lower").toint())
             assertEquals(2, results.get("off").toint())
