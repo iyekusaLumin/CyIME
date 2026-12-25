@@ -375,7 +375,7 @@ class InputEnhancePluginTest {
             rt.setFeature(store, "select_character", true)
             val defaults = host.files.getValue("lua/cyime_input_enhance/config.lua")
             for ((digit, action) in mapOf(
-                "0" to "u", "1" to "move:1", "2" to "select:2", "3" to "select:3",
+                "0" to "radical", "1" to "move:1", "2" to "select:2", "3" to "select:3",
                 "4" to "move:2", "5" to "move:3", "6" to "move:4", "7" to "move:end",
                 "8" to "select:4", "9" to "select:5",
             )) {
@@ -386,18 +386,24 @@ class InputEnhancePluginTest {
             assertEquals("0123456789[]".toSet(), host.commitChars.getValue("rime_ice").toSet())
 
             store.data["digit_1_action"] = "select:4"
-            store.data["digit_2_action"] = "u"
+            store.data["digit_2_action"] = "radical"
             store.data["digit_7_action"] = "move:9"
             store.data["select_first_key"] = ","
             store.data["select_last_key"] = "."
             rt.callChecked("applyAll")
             val custom = host.files.getValue("lua/cyime_input_enhance/config.lua")
             assertTrue(custom.contains("[\"1\"] = \"select:4\""))
-            assertTrue(custom.contains("[\"2\"] = \"u\""))
+            assertTrue(custom.contains("[\"2\"] = \"radical\""))
             assertTrue(custom.contains("[\"7\"] = \"move:9\""))
             assertTrue(custom.contains("select_first_key = \",\""))
             assertTrue(custom.contains("select_last_key = \".\""))
             assertEquals("0123456789,.".toSet(), host.commitChars.getValue("rime_ice").toSet())
+
+            // 0.1.5 的旧值 "u" 迁移为部首筛选（拼音辅助码）。
+            store.data["digit_2_action"] = "u"
+            rt.callChecked("applyAll")
+            assertTrue(host.files.getValue("lua/cyime_input_enhance/config.lua")
+                .contains("[\"2\"] = \"radical\""))
 
             store.data["digit_5_action"] = "move:99"
             val errors = rt.callChecked("applyAll")
