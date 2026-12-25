@@ -335,12 +335,12 @@ class InputEnhancePluginTest {
             assertTrue(config.contains("order = { \"snow_capitals\" }"))
             assertTrue(config.contains("uppercase_fallback = false"))
             val snow = host.files.getValue("lua/cyime_input_enhance/snow_capitals.lua")
-            assertTrue(snow.contains("kPassThrough"))
+            assertTrue(snow.contains("context:push_input(upper:lower())"))
             assertTrue(host.files.getValue("lua/cyime_input_enhance/bootstrap.lua")
                 .contains("if result == kPassThrough then return kNoop end"))
 
             // 4 码满后必须先调用 snow_capitals；即使同时开着重复/插入/大写直出，
-            // 它也返回 PassThrough 截断插件链，让冰雪四拼自己处理后续大写。
+            // 它也自己消费按键，后面这些大写规则没有机会执行。
             for (feature in listOf("repeat_rules", "insert_repeat", "uppercase_commit")) {
                 rt.setFeature(store, feature, true)
             }
@@ -359,7 +359,7 @@ class InputEnhancePluginTest {
     }
 
     @Test
-    fun `snow capitals lua passes only uppercase inside a four-code popping input`() {
+    fun `snow capitals lua appends uppercase as a lowercase continuation after four codes`() {
         val host = FakeRimeHost(baseFiles)
         val store = MemoryConfigStore()
         val rt = newRuntime(host, store)
@@ -386,7 +386,7 @@ class InputEnhancePluginTest {
                   }
                 end
                 local function ctx(input, popping, ascii)
-                  return {
+                  local c = {
                     input = input,
                     get_option = function(self, name)
                       if name == "popping" then return popping end
@@ -397,28 +397,46 @@ class InputEnhancePluginTest {
                       return { back = function() return { start = 0, _end = #input } end }
                     end },
                   }
+                  c.push_input = function(self, s) self.pushed = s end
+                  return c
                 end
-                local function call(code, input, popping, ascii)
-                  return snow.func(ev(code), { engine = { context = ctx(input, popping, ascii) } })
+                local results = {}
+                local function run(name, code, input, popping, ascii, schema)
+                  local context = ctx(input, popping, ascii)
+                  results[name] = snow.func(ev(code), {
+                    engine = { context = context, schema = { schema_id = schema or "snow_sipin" } },
+                  })
+                  results[name .. "_push"] = context.pushed or ""
                 end
-                return {
-                  valid = call(71, "whrm", true, false),
-                  fourCodesThreeInitials = call(71, "bfqi", true, false),
-                  short = call(71, "whr", true, false),
-                  lower = call(103, "whrm", true, false),
-                  off = call(71, "whrm", false, false),
-                  ascii = call(71, "whrm", true, true),
-                }
+                run("valid", 71, "whrm", true, false)
+                run("fourCodesThreeInitials", 71, "bfqi", true, false)
+                run("repeatW", 87, "zlvv", true, false)
+                run("poppingOff", 87, "zlvv", false, false)
+                run("short", 71, "whr", true, false)
+                run("lower", 103, "whrm", true, false)
+                run("ascii", 71, "whrm", true, true)
+                run("otherSchema", 71, "whrm", true, false, "rime_ice")
+                return results
                 """.trimIndent(),
                 "@snow_capitals_test",
             ).call()
-            assertEquals(3, results.get("valid").toint())
+            // 四码后插件自己把大写转小写追加并消费按键，不依赖 Snow 版本的 abbreviation 守卫。
+            assertEquals(1, results.get("valid").toint())
+            assertEquals("g", results.get("valid_push").tojstring())
             // Snow v0.3.14 的四码阈值是「至少四个小写字母」，不是「四个声母」。
-            assertEquals(3, results.get("fourCodesThreeInitials").toint())
+            assertEquals(1, results.get("fourCodesThreeInitials").toint())
+            assertEquals("g", results.get("fourCodesThreeInitials_push").tojstring())
+            // 用户案例：zlvv 首选「再来试试」后按 W，应是 zlvvw 的续码，不能走 W 重复。
+            assertEquals(1, results.get("repeatW").toint())
+            assertEquals("w", results.get("repeatW_push").tojstring())
+            // 不依赖 context:get_option("popping")：用户的真实 Snow 方案可能取不到该开关。
+            assertEquals(1, results.get("poppingOff").toint())
+            assertEquals("w", results.get("poppingOff_push").tojstring())
             assertEquals(2, results.get("short").toint())
+            assertEquals("", results.get("short_push").tojstring())
             assertEquals(2, results.get("lower").toint())
-            assertEquals(2, results.get("off").toint())
             assertEquals(2, results.get("ascii").toint())
+            assertEquals(2, results.get("otherSchema").toint())
         } finally {
             rt.close()
         }
