@@ -175,6 +175,11 @@ class InputEnhancePluginTest {
             assertEquals("switch", types["feature_uppercase_commit"])
             assertEquals("switch", types["feature_snow_capitals"])
             assertEquals("folder", types["featureDir"])
+            assertEquals("text", types["select_first_key"])
+            assertEquals("text", types["select_last_key"])
+            for (digit in "0123456789") {
+                assertEquals("select", types["digit_${digit}_action"])
+            }
             // 整包覆盖首次备份的按钮在 0.1.1 实测会破坏 Rime 构建缓存，最终包不再暴露。
             assertFalse(types.containsKey("restoreInitial"))
         } finally {
@@ -359,6 +364,51 @@ class InputEnhancePluginTest {
     }
 
     @Test
+    fun `digit actions and select character keys have defaults and can be configured`() {
+        val host = FakeRimeHost(baseFiles)
+        val store = MemoryConfigStore()
+        val rt = newRuntime(host, store)
+        try {
+            assertTrue(rt.load())
+            assertTrue(rt.callOnLoad())
+            rt.setFeature(store, "position", true)
+            rt.setFeature(store, "select_character", true)
+            val defaults = host.files.getValue("lua/cyime_input_enhance/config.lua")
+            for ((digit, action) in mapOf(
+                "0" to "u", "1" to "move:1", "2" to "select:2", "3" to "select:3",
+                "4" to "move:2", "5" to "move:3", "6" to "move:4", "7" to "move:end",
+                "8" to "select:4", "9" to "select:5",
+            )) {
+                assertTrue(defaults.contains("[\"$digit\"] = \"$action\""))
+            }
+            assertTrue(defaults.contains("select_first_key = \"[\""))
+            assertTrue(defaults.contains("select_last_key = \"]\""))
+            assertEquals("0123456789[]".toSet(), host.commitChars.getValue("rime_ice").toSet())
+
+            store.data["digit_1_action"] = "select:4"
+            store.data["digit_2_action"] = "u"
+            store.data["digit_7_action"] = "move:9"
+            store.data["select_first_key"] = ","
+            store.data["select_last_key"] = "."
+            rt.callChecked("applyAll")
+            val custom = host.files.getValue("lua/cyime_input_enhance/config.lua")
+            assertTrue(custom.contains("[\"1\"] = \"select:4\""))
+            assertTrue(custom.contains("[\"2\"] = \"u\""))
+            assertTrue(custom.contains("[\"7\"] = \"move:9\""))
+            assertTrue(custom.contains("select_first_key = \",\""))
+            assertTrue(custom.contains("select_last_key = \".\""))
+            assertEquals("0123456789,.".toSet(), host.commitChars.getValue("rime_ice").toSet())
+
+            store.data["digit_5_action"] = "move:99"
+            val errors = rt.callChecked("applyAll")
+            assertFalse(errors.isnil())
+            assertTrue(errors.tojstring().contains("数字键 5 的动作无效"))
+        } finally {
+            rt.close()
+        }
+    }
+
+    @Test
     fun `snow capitals lua appends uppercase as a lowercase continuation after four codes`() {
         val host = FakeRimeHost(baseFiles)
         val store = MemoryConfigStore()
@@ -412,6 +462,8 @@ class InputEnhancePluginTest {
                 run("fourCodesThreeInitials", 71, "bfqi", true, false)
                 run("repeatW", 87, "zlvv", true, false)
                 run("poppingOff", 87, "zlvv", false, false)
+                run("oDigit", 49, "o4f60", true, false)
+                run("oUppercase", 71, "oabc", true, false)
                 run("short", 71, "whr", true, false)
                 run("lower", 103, "whrm", true, false)
                 run("ascii", 71, "whrm", true, true)
@@ -432,6 +484,10 @@ class InputEnhancePluginTest {
             // 不依赖 context:get_option("popping")：用户的真实 Snow 方案可能取不到该开关。
             assertEquals(1, results.get("poppingOff").toint())
             assertEquals("w", results.get("poppingOff_push").tojstring())
+            // o 引导中，数字键要放行给方案（跳过定位补码等）；大写续码不能误作用在 o 引导上。
+            assertEquals(3, results.get("oDigit").toint())
+            assertEquals("", results.get("oDigit_push").tojstring())
+            assertEquals(2, results.get("oUppercase").toint())
             assertEquals(2, results.get("short").toint())
             assertEquals("", results.get("short_push").tojstring())
             assertEquals(2, results.get("lower").toint())
