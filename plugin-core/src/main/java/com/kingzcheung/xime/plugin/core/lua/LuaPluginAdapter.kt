@@ -20,17 +20,18 @@ open class LuaPluginAdapter(
     protected val pluginContext: PluginContext
 ) : IPluginEntryClass, IPluginConfigurable {
 
-    /** Definition snapshot validated during load; mutable options use getOptions. */
-    private val cachedSchema: List<UiNode> by lazy {
+    /**
+     * 每次调用都向插件取一次（不再懒缓存）：输入增强这类插件会扫描外部功能目录，
+     * 用户新增的 Lua 功能在重新打开设置页时自动出现在开关列表里。
+     */
+    override fun getSettingsSchema(): List<UiNode> {
         val result = runtime.callChecked("getSettingsSchema")
-        if (result.isnil()) emptyList() else {
-            check(result.istable()) { "getSettingsSchema must return a table" }
-            // 设置字段必须带 key（configStore 绑定）；无 key 的展示节点（SECTION/DIVIDER 等）
-            // 由渲染层容忍，这里仅过滤无法绑定的节点
-            parseUiNodes(result).filter { !it.key.isNullOrBlank() }
-        }
+        if (result.isnil()) return emptyList()
+        check(result.istable()) { "getSettingsSchema must return a table" }
+        // 设置字段必须带 key（configStore 绑定）；无 key 的展示节点（SECTION/DIVIDER 等）
+        // 由渲染层容忍，这里仅过滤无法绑定的节点
+        return parseUiNodes(result).filter { !it.key.isNullOrBlank() }
     }
-    override fun getSettingsSchema(): List<UiNode> = cachedSchema
 
     override suspend fun onAction(action: String): String? {
         if (action.isBlank()) return "未知操作"
@@ -49,6 +50,11 @@ open class LuaPluginAdapter(
         val result = runtime.call("getOptions", LuaValue.valueOf(key))
         if (!result.istable()) return null
         return stringList(result)
+    }
+
+    /** 设置页开关/选项保存后回调插件（输入增强用它立刻同步 Rime 并重新部署）。 */
+    override fun onConfigChanged(key: String, value: String) {
+        runCatching { runtime.call("onConfigChanged", LuaValue.valueOf(key), LuaValue.valueOf(value)) }
     }
 
     /**
@@ -105,6 +111,7 @@ open class LuaPluginAdapter(
         "switch" -> UiNodeType.SWITCH
         "number" -> UiNodeType.NUMBER
         "entries" -> UiNodeType.ENTRIES
+        "folder" -> UiNodeType.FOLDER
         "action", "button" -> UiNodeType.BUTTON // 旧契约 "action" 兼容
         "section" -> UiNodeType.SECTION
         "metric" -> UiNodeType.METRIC

@@ -22,6 +22,12 @@ enum class UiNodeType {
      * [UiNode.defaultValue] 是「恢复默认」用的数组，[UiNode.placeholder] 是新条目提示词框的提示。
      */
     ENTRIES,
+    /**
+     * 系统目录选择器选出来的文件夹（SAF tree URI）。值存 URI 字符串；
+     * 宿主不直接访问目录，插件通过自己声明过的宿主 API（如 host.rime.folder）使用。
+     * 宿主 1.16.13+。
+     */
+    FOLDER,
     /** 按钮：设置页触发 [IPluginConfigurable.onAction]，面板触发 onPanelAction（key 即 action id）。 */
     BUTTON,
 
@@ -104,4 +110,10 @@ interface IPluginConfigurable {
      * @return null 表示成功；非 null 为错误消息（表单层提示用户）
      */
     suspend fun onAction(action: String): String? = null
+
+    /**
+     * 设置页某个配置项保存后回调（字段边改边存）。只对开关、选择、文件夹等结构性字段调用，
+     * 文本输入框不在每次按键时调用（插件用「保存/应用」按钮主动读取）。默认不做事。
+     */
+    fun onConfigChanged(key: String, value: String) {}
 }

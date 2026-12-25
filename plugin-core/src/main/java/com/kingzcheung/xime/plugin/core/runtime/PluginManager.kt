@@ -79,6 +79,13 @@ object PluginManager {
     @Volatile
     var offlineTranslateHostApiFactory: ((pluginId: String) -> com.kingzcheung.xime.plugin.core.lua.OfflineTranslateHostApi)? = null
 
+    /**
+     * 宿主 Rime 扩展管理 API 提供者（输入增强等需要读写 Rime 用户目录、触发部署的插件）。
+     * 仅当插件 manifest 声明 `capabilities.rime: true` 时注入 host.rime。
+     */
+    @Volatile
+    var rimeHostApiFactory: ((pluginId: String) -> com.kingzcheung.xime.plugin.core.lua.rime.RimeHostApi)? = null
+
     private var frameworkContext: PluginFrameworkContext? = null
     private val _loadedPluginsFlow = MutableStateFlow<Map<String, LoadedPluginInfo>>(emptyMap())
     private val _pluginInstancesFlow = MutableStateFlow<Map<String, IPluginEntryClass>>(emptyMap())

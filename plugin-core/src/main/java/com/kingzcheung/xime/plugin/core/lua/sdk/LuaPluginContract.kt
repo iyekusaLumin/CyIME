@@ -35,12 +35,30 @@ package com.kingzcheung.xime.plugin.core.lua.sdk
  * ### 配置表单（getSettingsSchema，统一 UiNode 模型）
  * - `getSettingsSchema()` -> UiNode[]；表单字段 type：
  *   `text` / `textarea` / `secret` / `select` / `multi_select` / `switch` / `number` / `button`
+ *   `entries` / `folder`（`folder` 是系统目录选择器选出的 SAF tree URI，1.16.13 起）
  *   - 字段必须带 `key`（configStore 绑定）；`options` 为空时宿主经 `getOptions(key)` 动态拉取
  *   - `visibleWhen = { key = "provider", value = "..." }` 根据 SELECT 的存储值显示字段；
  *     `requiredWhenVisible` 仅校验显示的字段。旧宿主显示所有字段，运行操作时由插件检查所选接口的凭据。
  *   - `button` 点击 → 宿主调用插件导出函数（key 即函数名），nil/空返回 = 成功
+ *   - `switch` / `select` / `multi_select` / `entries` / `folder` 改完会调用
+ *     `onConfigChanged(key, value)`；文本框不逐字调用（插件用按钮主动读取）
  * - `getOptions(key)` 动态选项（如 ASR 模型列表）
  * - `start()` / `pushPcm()` / `stop()` 音频流式识别（网络 API 由宿主白名单提供）
+ *
+ * ### 插件资源文本（SDK 0.3.0 起）
+ * - `host.resource.read(name)` -> string 或 nil：读插件自己 resources/ 下的 UTF-8 文本（≤2MB）。
+ *
+ * ### Rime Lua 扩展管理（可选，manifest 声明 `capabilities.rime: true` 才注入）
+ * - `host.rime.list(path)` / `read(path)` / `write(path, text)` / `delete(path)` / `exists(path)` / `mkdir(path)`
+ *   只作用于 CyIME 的 Rime 用户目录（files/rime），路径不得越界。
+ * - `host.rime.schemas()` -> { { id, name, language, enabled }, ... }
+ * - `host.rime.deploy()` -> bool：异步触发一次完整重新部署（后台线程排队，不阻塞插件）
+ * - `host.rime.setCapitalsMode(schemaId, mode)`：mode = off / candidate / always，控制大写字母（含上滑 A-Z）
+ *   是否送进 Rime。
+ * - `host.rime.setCommitChars(schemaId, chars)`：有候选时，把这些单个字符（如 `"0123456789[]"`）
+ *   从上滑/数字行/长按改送进 Rime；空串关闭。定位补码、以词定字使用。
+ * - `host.rime.folder.list(uri)` / `read(uri, name)` / `write(uri, name, text)`：用户用设置页 folder
+ *   字段选过的 SAF 目录（平铺文件）。
  *
  * ### 事件（可选，manifest 声明 `capabilities.events` 才投递）
  * - `onPluginEvent(eventType, payload)` 宿主下行事件回调

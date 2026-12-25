@@ -2,6 +2,7 @@ package com.kingzcheung.xime.plugin.core.lua
 
 import android.util.Log
 import com.kingzcheung.xime.plugin.core.config.PluginConfigStore
+import com.kingzcheung.xime.plugin.core.lua.rime.RimeHostApi
 import com.kingzcheung.xime.plugin.core.lua.sdk.LuaHostApi
 import com.kingzcheung.xime.plugin.core.lua.sdk.LuaHostApiImpl
 import com.kingzcheung.xime.plugin.core.lua.sdk.LuaPluginContract
@@ -53,6 +54,7 @@ class LuaScriptRuntime(
     private val quickSendHostApi: QuickSendHostApi? = null,
     private val clipboardHostApi: ClipboardHostApi? = null,
     private val offlineTranslateHostApi: OfflineTranslateHostApi? = null,
+    private val rimeHostApi: RimeHostApi? = null,
     private val callTimeoutMs: Long = CALL_TIMEOUT_MS,
     private val callbackTimeoutMs: Long = CALLBACK_TIMEOUT_MS,
     eventQueueCapacity: Int = 256,
@@ -609,6 +611,10 @@ class LuaScriptRuntime(
             }
             arr
         })
+        resource.set("read", luaFunction { args ->
+            val text = api.resourceText(args.arg1().checkjstring())
+            if (text == null) LuaValue.NIL else LuaValue.valueOf(text)
+        })
         host.set("resource", resource)
 
         val json = LuaTable()
@@ -732,6 +738,11 @@ class LuaScriptRuntime(
             host.set("translate", buildTranslateTable(offlineTranslateHostApi))
         }
 
+        // Rime Lua 扩展管理（manifest capabilities.rime: true 声明后注入，未声明 host.rime 不存在）
+        if (rimeHostApi != null) {
+            host.set("rime", buildRimeTable())
+        }
+
         return host
     }
 
@@ -761,6 +772,93 @@ class LuaScriptRuntime(
             if (text.isNullOrEmpty()) LuaValue.NIL else LuaValue.valueOf(text)
         })
         return clipboard
+    }
+
+    /**
+     * host.rime：Rime 用户目录文件读写、方案列表、部署、大写路由模式，以及用户选过文件夹的
+     * SAF 读写。目录权限在宿主实现里按相对路径校验；未声明 capabilities.rime 时整张表都不注入。
+     */
+    private fun buildRimeTable(): LuaTable {
+        val rime = LuaTable()
+        rime.set("list", luaFunction { args ->
+            val arr = LuaTable()
+            rimeHostApi?.list(args.arg1().tojstring())?.forEachIndexed { i, entry ->
+                val m = LuaTable()
+                m.set("name", LuaValue.valueOf(entry.name))
+                m.set("path", LuaValue.valueOf(entry.path))
+                m.set("dir", LuaValue.valueOf(entry.isDirectory))
+                m.set("size", LuaValue.valueOf(entry.size.toDouble()))
+                m.set("mtime", LuaValue.valueOf(entry.mtime.toDouble()))
+                arr.set(i + 1, m)
+            }
+            arr
+        })
+        rime.set("read", luaFunction { args ->
+            val text = rimeHostApi?.read(args.arg1().tojstring())
+            if (text == null) LuaValue.NIL else LuaValue.valueOf(text)
+        })
+        rime.set("write", luaFunction { args ->
+            LuaValue.valueOf(rimeHostApi?.write(args.arg1().tojstring(), args.arg(2).tojstring()) == true)
+        })
+        rime.set("delete", luaFunction { args ->
+            LuaValue.valueOf(rimeHostApi?.delete(args.arg1().tojstring()) == true)
+        })
+        rime.set("exists", luaFunction { args ->
+            LuaValue.valueOf(rimeHostApi?.exists(args.arg1().tojstring()) == true)
+        })
+        rime.set("mkdir", luaFunction { args ->
+            LuaValue.valueOf(rimeHostApi?.mkdir(args.arg1().tojstring()) == true)
+        })
+        rime.set("schemas", luaFunction { _ ->
+            val arr = LuaTable()
+            rimeHostApi?.schemas()?.forEachIndexed { i, schema ->
+                val m = LuaTable()
+                m.set("id", LuaValue.valueOf(schema.id))
+                m.set("name", LuaValue.valueOf(schema.name))
+                m.set("language", LuaValue.valueOf(schema.language))
+                m.set("enabled", LuaValue.valueOf(schema.enabled))
+                m.set("scheme", LuaValue.valueOf(schema.scheme))
+                arr.set(i + 1, m)
+            }
+            arr
+        })
+        rime.set("deploy", luaFunction { _ ->
+            LuaValue.valueOf(rimeHostApi?.deploy() == true)
+        })
+        rime.set("setCapitalsMode", luaFunction { args ->
+            LuaValue.valueOf(
+                rimeHostApi?.setCapitalsMode(args.arg1().tojstring(), args.arg(2).tojstring()) == true
+            )
+        })
+        rime.set("setCommitChars", luaFunction { args ->
+            LuaValue.valueOf(
+                rimeHostApi?.setCommitChars(args.arg1().tojstring(), args.arg(2).tojstring()) == true
+            )
+        })
+
+        val folder = LuaTable()
+        folder.set("list", luaFunction { args ->
+            val arr = LuaTable()
+            rimeHostApi?.folderList(args.arg1().tojstring())?.forEachIndexed { i, entry ->
+                val m = LuaTable()
+                m.set("name", LuaValue.valueOf(entry.name))
+                m.set("dir", LuaValue.valueOf(entry.isDirectory))
+                m.set("size", LuaValue.valueOf(entry.size.toDouble()))
+                arr.set(i + 1, m)
+            }
+            arr
+        })
+        folder.set("read", luaFunction { args ->
+            val text = rimeHostApi?.folderRead(args.arg1().tojstring(), args.arg(2).tojstring())
+            if (text == null) LuaValue.NIL else LuaValue.valueOf(text)
+        })
+        folder.set("write", luaFunction { args ->
+            LuaValue.valueOf(
+                rimeHostApi?.folderWrite(args.arg1().tojstring(), args.arg(2).tojstring(), args.arg(3).tojstring()) == true
+            )
+        })
+        rime.set("folder", folder)
+        return rime
     }
 
     /**

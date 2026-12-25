@@ -102,7 +102,9 @@ internal data class CapabilitiesConfig(
     /** 日语（方案和转换在宿主里，插件只管装没装）。 */
     val japanese: Boolean = false,
     /** 录音转文字（录音和转写页在宿主里，插件只管装没装）。 */
-    val transcribe: Boolean = false
+    val transcribe: Boolean = false,
+    /** Rime Lua 扩展管理（注入 host.rime；需要用户重装的宿主带这项能力）。 */
+    val rime: Boolean = false
 )
 
 @Serializable
@@ -197,7 +199,8 @@ private fun CapabilitiesConfig.toModel(): com.kingzcheung.xime.plugin.core.model
         caption = caption,
         offlineTranslate = offlineTranslate,
         japanese = japanese,
-        transcribe = transcribe
+        transcribe = transcribe,
+        rime = rime
     )
 }
 

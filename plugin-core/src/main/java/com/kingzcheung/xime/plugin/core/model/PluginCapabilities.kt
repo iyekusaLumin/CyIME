@@ -47,6 +47,9 @@ data class PluginCapabilities(
     /** 录音转文字（manifest 声明 `transcribe: true`）：录音、音视频导入和离线识别都在宿主里，插件装上并启用才放出
      *  键盘菜单「录音转文字」和可选桌面图标；脚本读不到任何录音或转写文字。 */
     val transcribe: Boolean = false,
+    /** Rime Lua 扩展管理（manifest 声明 `rime: true`）：注入 host.rime（读写 Rime 用户目录、列方案、
+     *  触发部署、设置大写键路由模式，以及用户选过文件夹的 SAF 读写）。 */
+    val rime: Boolean = false,
 ) {
     companion object {
         val EMPTY = PluginCapabilities()

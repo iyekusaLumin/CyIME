@@ -42,6 +42,12 @@ interface LuaHostApi {
     /** 列出插件包 resources/ 下指定目录的文件名（不含子目录）。目录不存在返回空列表。 */
     fun resourceList(dir: String): List<String>
 
+    /**
+     * 读取插件包 resources/ 下的 UTF-8 文本资源（如自带的功能 Lua、提示词模板）。
+     * 只读自己的资源；路径非法、文件不存在或超过 2MB 时返回 null。
+     */
+    fun resourceText(name: String): String? = null
+
     /** JSON 编码（Lua table → JSON 字符串）；不支持的值返回 null。 */
     fun jsonEncode(obj: Any?): String?
 
@@ -119,6 +125,15 @@ class LuaHostApiImpl(
             ?.map { it.name }
             ?.sorted()
             ?: emptyList()
+    }
+
+    override fun resourceText(name: String): String? {
+        if (!com.kingzcheung.xime.plugin.core.runtime.installer.InstallerManager.isValidResourcePath(name)) {
+            return null
+        }
+        val file = File(pluginDir, "resources/$name")
+        if (!file.isFile || file.length() > 2L * 1024 * 1024) return null
+        return runCatching { file.readText(Charsets.UTF_8) }.getOrNull()
     }
 
     override fun jsonEncode(obj: Any?): String? {

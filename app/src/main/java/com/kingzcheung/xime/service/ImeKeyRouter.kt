@@ -1624,6 +1624,29 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     }
 
     /**
+     * 输入增强类插件可以给方案设置大写路由模式：
+     * `candidate` 只在有候选时把大写键送进 Rime，`always` 总是送。返回是否送。
+     * 注意这里只决定「送不送」；真正的转换在插件同步进方案里的 Rime Lua 里做。
+     */
+    internal fun pluginCapitalsShouldEnterRime(hasCandidate: Boolean): Boolean {
+        if (service.uiState.value.isAsciiMode) return false
+        val mode = SettingsPreferences.pluginRimeCapitalsMode(service, service.uiState.value.currentSchemaId)
+        return mode == "always" || (mode == "candidate" && hasCandidate)
+    }
+
+    /**
+     * 输入增强可以把「有候选时先送给 Rime」的单个字符（数字、方括号）记在方案偏好里。
+     * 原本上滑/数字行/长按得到的这些字符会被 ImeKeyboardCallbacks 直接当字面上屏；
+     * 命中时改为走 handleKeyPress，由方案里的 Lua 处理器决定选词、定位还是作为编码。
+     */
+    internal fun pluginCommitCharsShouldEnterRime(char: Char, hasCandidate: Boolean): Boolean {
+        if (service.uiState.value.isAsciiMode) return false
+        if (!hasCandidate) return false
+        val allowed = SettingsPreferences.pluginRimeCommitChars(service, service.uiState.value.currentSchemaId)
+        return allowed.indexOf(char) >= 0
+    }
+
+    /**
      * 屏幕字母键按下（主线程，[ImeKeyboardCallbacks] 的按下回调）：按下就开始算、抬手才显示（用户 12-02 定，1.16）。
      * 正常打拼音、双拼、14 键时把这个字母先排进按键队列送进引擎（[com.kingzcheung.xime.rime.RimeEngine.speculateKey]），
      * 抬手确认是点按后 [routeKeyPress] 照常走完，到送引擎那一步直接取先算好的结果。显示时机不变（还是抬手）。
@@ -2741,7 +2764,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             // 实体键盘的 Caps Lock 键本身不一样：按下那一下先把已打的拼音原样上屏（照电脑上的习惯，
                             // 见 onKeyDown），之后锁着大写打的字母才从这里进组字。
                             val capitalsInRime = isShiftedChinese && !mergedKey && service.t9PartialSegments.isEmpty() &&
-                                (state.typesEnglishCapitals() || externalCapitalInRime(char[0]))
+                                (state.typesEnglishCapitals() || externalCapitalInRime(char[0]) ||
+                                    pluginCapitalsShouldEnterRime(candState.candidates.isNotEmpty()))
                             // 其余方案（如 14 键的大写代表合并键）不能把大写当英文编码：已打的字母按原样连同大写字母上屏，
                             // 不丢弃拼音（与桌面端“整串按原样处理”一致）。
                             if (isShiftedChinese && !capitalsInRime && (service.rimeEngine.readQueuedInput()?.isNotEmpty() == true ||

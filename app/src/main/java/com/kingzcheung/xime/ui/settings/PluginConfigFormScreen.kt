@@ -1,6 +1,11 @@
 package com.kingzcheung.xime.ui.settings
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -381,6 +386,35 @@ private fun UiNodeEditor(
         configStore.set(key, value)
     }
 
+    /** 结构性字段（开关/选择/文件夹）改完立刻通知插件；文本框不逐字打扰插件。 */
+    fun notifyChanged() {
+        val changedKey = key
+        val changedValue = value
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { plugin.onConfigChanged(changedKey, changedValue) }
+            }
+        }
+    }
+
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }.onFailure {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            }
+            value = uri.toString()
+            persist()
+            notifyChanged()
+        }
+    }
+
     when (field.type) {
         // 展示型节点（SECTION/METRIC/DIVIDER）在设置表单中忽略
         UiNodeType.SECTION, UiNodeType.METRIC, UiNodeType.DIVIDER -> Unit
@@ -415,8 +449,46 @@ private fun UiNodeEditor(
             onChange = {
                 value = it
                 persist()
+                notifyChanged()
             },
         )
+
+        UiNodeType.FOLDER -> {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = field.label ?: "",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                )
+                field.helpText?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val uri = value.trim()
+                val current = if (uri.isEmpty()) "未选择" else runCatching {
+                    DocumentsContract.getTreeDocumentId(Uri.parse(uri)).substringAfterLast(':').ifBlank { uri }
+                }.getOrDefault(uri)
+                OutlinedButton(
+                    onClick = { folderPicker.launch(null) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (uri.isEmpty()) "选择文件夹" else "更换文件夹") }
+                Text(
+                    text = "当前：$current",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (uri.isNotEmpty()) {
+                    TextButton(onClick = {
+                        value = ""
+                        persist()
+                        notifyChanged()
+                    }) { Text("清除") }
+                }
+            }
+        }
 
         UiNodeType.TEXT,
         UiNodeType.NUMBER -> {
@@ -502,6 +574,7 @@ private fun UiNodeEditor(
                     onCheckedChange = {
                         value = it.toString()
                         persist()
+                        notifyChanged()
                     },
                     colors = SwitchDefaults.colors()
                 )
@@ -549,6 +622,7 @@ private fun UiNodeEditor(
                                 value = option
                                 persist()
                                 onSelectionChange()
+                                notifyChanged()
                                 expanded = false
                             }
                         )
@@ -593,6 +667,7 @@ private fun UiNodeEditor(
                                     }
                                     value = next.sorted().joinToString(",")
                                     persist()
+                                    notifyChanged()
                                 },
                                 label = { Text(option) }
                             )

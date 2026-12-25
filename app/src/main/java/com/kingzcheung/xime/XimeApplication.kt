@@ -169,6 +169,9 @@ class XimeApplication : Application(), ImageLoaderFactory {
         PluginManager.offlineTranslateHostApiFactory = { _ ->
             com.kingzcheung.xime.translate.OfflineTranslateHostApiImpl(this)
         }
+        PluginManager.rimeHostApiFactory = { _ ->
+            com.kingzcheung.xime.plugin.RimeHostApiImpl(this)
+        }
         com.kingzcheung.xime.clipboard.sync.WindowsDevices.initialize(this)
         PluginManager.initialize(this) {
             // Available offline in Release too. Preserve existing installs and configuration.

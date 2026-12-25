@@ -1612,6 +1612,28 @@ object SettingsPreferences {
             .apply()
     }
 
+    /**
+     * 插件要求把某个方案里的大写字母送进 Rime（而不是由输入法直接上屏）：
+     * `off` / `candidate`（有候选时）/ `always`。输入增强插件用它让大写键触发重复、插入重复等规则。
+     */
+    fun pluginRimeCapitalsMode(context: Context, schemaId: String): String =
+        getPrefs(context).getString("plugin_rime_capitals_$schemaId", "off") ?: "off"
+
+    fun setPluginRimeCapitalsMode(context: Context, schemaId: String, mode: String) {
+        getPrefs(context).edit().putString("plugin_rime_capitals_$schemaId", mode).apply()
+    }
+
+    /**
+     * 某个方案在输入中（有候选时）要交给 Rime 的单个字符集合，例如 `"0123456789[]"`。
+     * 输入增强用定位补码（数字）和以词定字（方括号）；空串表示关闭。
+     */
+    fun pluginRimeCommitChars(context: Context, schemaId: String): String =
+        getPrefs(context).getString("plugin_rime_commit_chars_$schemaId", "").orEmpty()
+
+    fun setPluginRimeCommitChars(context: Context, schemaId: String, chars: String) {
+        getPrefs(context).edit().putString("plugin_rime_commit_chars_$schemaId", chars).apply()
+    }
+
     /** 插件运行中被拒绝访问、待用户授权的域名集合（供 UI 显眼展示并引导授权）。 */
     fun getPluginPendingHosts(context: Context, pluginId: String): Set<String> {
         val raw = getPrefs(context).getString("plugin_net_pending_$pluginId", "") ?: ""

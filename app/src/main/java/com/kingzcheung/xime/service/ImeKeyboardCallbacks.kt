@@ -139,6 +139,11 @@ internal fun rememberImeKeyboardCallbacks(
                         service.keyRouter.handleKeyPress(key, false)
                     } else if (semicolonIdlePunctuation) {
                         service.textCommit.commitLiteralText(service.keyRouter.semicolonPunctuation(), preserveWidth = true)
+                    } else if (!numberPanel && key.length == 1 &&
+                        service.keyRouter.pluginCommitCharsShouldEnterRime(
+                            key[0], service.candidateState.value.candidates.isNotEmpty()
+                        )) {
+                        service.keyRouter.handleKeyPress(key, false)
                     } else if (!numberPanel && !separator && !semicolonCode && isLiteralPunctuation(key)) {
                         service.textCommit.commitLiteralText(key)
                     } else {
@@ -209,10 +214,20 @@ internal fun rememberImeKeyboardCallbacks(
                     val schemeCode = if (numberShown) null else service.keyRouter.schemeCodeKey(text)
                     val auxText = if (numberShown || service.keyRouter.unicodeCodeDigit(text) || service.keyRouter.continuesPhraseCode(text)) null
                         else service.keyRouter.auxCode.acceptsCommittedText(text)
+                    val capital = if (numberShown) null else text.singleOrNull()?.takeIf { it in 'A'..'Z' }
                     if (schemeCode != null) service.keyRouter.handleKeyPress(schemeCode, false)
                     else if (!numberShown && service.keyRouter.unicodeCodeDigit(text)) service.keyRouter.handleKeyPress(text, false)
                     else if (auxText != null) service.keyRouter.handleKeyPress(auxText, auxText.singleOrNull()?.isUpperCase() == true)
-                    else service.textCommit.commitLiteralText(text)
+                    else if (!numberShown && text.length == 1 &&
+                        service.keyRouter.pluginCommitCharsShouldEnterRime(
+                            text[0], service.candidateState.value.candidates.isNotEmpty()
+                        )) {
+                        service.keyRouter.handleKeyPress(text, false)
+                    }
+                    else if (capital != null &&
+                        service.keyRouter.pluginCapitalsShouldEnterRime(service.candidateState.value.candidates.isNotEmpty())) {
+                        service.keyRouter.handleKeyPress(text, true)
+                    } else service.textCommit.commitLiteralText(text)
                 }
             },
             onCommitExactText = { text ->
@@ -221,9 +236,19 @@ internal fun rememberImeKeyboardCallbacks(
                     val schemeCode = if (numberShown) null else service.keyRouter.schemeCodeKey(text)
                     val auxText = if (numberShown || service.keyRouter.unicodeCodeDigit(text) || service.keyRouter.continuesPhraseCode(text)) null
                         else service.keyRouter.auxCode.acceptsCommittedText(text)
+                    val capital = if (numberShown) null else text.singleOrNull()?.takeIf { it in 'A'..'Z' }
                     if (schemeCode != null) service.keyRouter.handleKeyPress(schemeCode, false)
                     else if (auxText != null) service.keyRouter.handleKeyPress(auxText, auxText.singleOrNull()?.isUpperCase() == true)
-                    else service.textCommit.commitLiteralText(text, preserveWidth = true)
+                    else if (!numberShown && text.length == 1 &&
+                        service.keyRouter.pluginCommitCharsShouldEnterRime(
+                            text[0], service.candidateState.value.candidates.isNotEmpty()
+                        )) {
+                        service.keyRouter.handleKeyPress(text, false)
+                    }
+                    else if (capital != null &&
+                        service.keyRouter.pluginCapitalsShouldEnterRime(service.candidateState.value.candidates.isNotEmpty())) {
+                        service.keyRouter.handleKeyPress(text, true)
+                    } else service.textCommit.commitLiteralText(text, preserveWidth = true)
                 }
             },
             onDeleteKaomoji = service::deleteKaomojiBeforeCursor,
