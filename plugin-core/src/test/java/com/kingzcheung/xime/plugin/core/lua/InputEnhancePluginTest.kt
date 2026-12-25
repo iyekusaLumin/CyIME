@@ -173,6 +173,7 @@ class InputEnhancePluginTest {
             assertEquals("switch", types["feature_insert_repeat"])
             assertEquals("switch", types["feature_position"])
             assertEquals("switch", types["feature_uppercase_commit"])
+            assertEquals("switch", types["feature_snow_capitals"])
             assertEquals("folder", types["featureDir"])
             // 整包覆盖首次备份的按钮在 0.1.1 实测会破坏 Rime 构建缓存，最终包不再暴露。
             assertFalse(types.containsKey("restoreInitial"))
@@ -311,6 +312,99 @@ class InputEnhancePluginTest {
             assertEquals("off", host.capitals["rime_ice"])
             assertEquals("", host.commitChars["rime_ice"])
             assertFalse(host.files.keys.any { it.startsWith("lua/cyime_input_enhance/") })
+        } finally {
+            rt.close()
+        }
+    }
+
+    @Test
+    fun `snow capitals feature routes uppercase to the schema without plugin fallback`() {
+        val host = FakeRimeHost(baseFiles)
+        val store = MemoryConfigStore()
+        val rt = newRuntime(host, store)
+        try {
+            assertTrue(rt.load())
+            assertTrue(rt.callOnLoad())
+
+            // 只开四拼大写续码：host 必须把大写键交给 Rime（always），
+            // 但不能同时启用插件的「无候选大写直出」fallback，否则会在续码途中截走大写。
+            rt.setFeature(store, "snow_capitals", true)
+            assertEquals("always", host.capitals["rime_ice"])
+            assertTrue(host.files.containsKey("lua/cyime_input_enhance/snow_capitals.lua"))
+            val config = host.files.getValue("lua/cyime_input_enhance/config.lua")
+            assertTrue(config.contains("order = { \"snow_capitals\" }"))
+            assertTrue(config.contains("uppercase_fallback = false"))
+            val snow = host.files.getValue("lua/cyime_input_enhance/snow_capitals.lua")
+            assertTrue(snow.contains("kPassThrough"))
+            assertTrue(host.files.getValue("lua/cyime_input_enhance/bootstrap.lua")
+                .contains("if result == kPassThrough then return kNoop end"))
+
+            rt.setFeature(store, "snow_capitals", false)
+            assertEquals("off", host.capitals["rime_ice"])
+            assertFalse(host.files.keys.any { it.startsWith("lua/cyime_input_enhance/") })
+        } finally {
+            rt.close()
+        }
+    }
+
+    @Test
+    fun `snow capitals lua passes only uppercase inside a four-initial popping code`() {
+        val host = FakeRimeHost(baseFiles)
+        val store = MemoryConfigStore()
+        val rt = newRuntime(host, store)
+        try {
+            assertTrue(rt.load())
+            assertTrue(rt.callOnLoad())
+            rt.setFeature(store, "snow_capitals", true)
+            val globals = JsePlatform.standardGlobals()
+            // Rime 的 Lua 自带 utf8 库；LuaJ 的 standardGlobals 没有，这里只补 ASCII 测试需要的 char。
+            globals.set("utf8", globals.load("return { char = string.char }").call())
+            val rules = globals.load(host.files.getValue("lua/cyime_input_enhance/rules.lua"), "@rules").call()
+            val source = host.files.getValue("lua/cyime_input_enhance/snow_capitals.lua")
+                .replace("local rules = require \"cyime_input_enhance.rules\"", "local rules = ...")
+            val snow = globals.load(source, "@snow_capitals").call(rules)
+            globals.set("snow", snow)
+            val results = globals.load(
+                """
+                local function ev(code)
+                  return {
+                    keycode = code,
+                    release = function() return false end, ctrl = function() return false end,
+                    alt = function() return false end, super = function() return false end,
+                    shift = function() return false end, caps = function() return false end,
+                  }
+                end
+                local function ctx(input, popping, ascii)
+                  return {
+                    input = input,
+                    get_option = function(self, name)
+                      if name == "popping" then return popping end
+                      if name == "ascii_mode" then return ascii end
+                      return false
+                    end,
+                    composition = { toSegmentation = function()
+                      return { back = function() return { start = 0, _end = #input } end }
+                    end },
+                  }
+                end
+                local function call(code, input, popping, ascii)
+                  return snow.func(ev(code), { engine = { context = ctx(input, popping, ascii) } })
+                end
+                return {
+                  valid = call(71, "whrm", true, false),
+                  short = call(71, "whr", true, false),
+                  lower = call(103, "whrm", true, false),
+                  off = call(71, "whrm", false, false),
+                  ascii = call(71, "whrm", true, true),
+                }
+                """.trimIndent(),
+                "@snow_capitals_test",
+            ).call()
+            assertEquals(3, results.get("valid").toint())
+            assertEquals(2, results.get("short").toint())
+            assertEquals(2, results.get("lower").toint())
+            assertEquals(2, results.get("off").toint())
+            assertEquals(2, results.get("ascii").toint())
         } finally {
             rt.close()
         }
