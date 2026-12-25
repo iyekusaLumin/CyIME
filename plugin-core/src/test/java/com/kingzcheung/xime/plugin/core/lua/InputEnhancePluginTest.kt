@@ -341,6 +341,9 @@ class InputEnhancePluginTest {
             assertTrue(config.contains("uppercase_fallback = false"))
             val snow = host.files.getValue("lua/cyime_input_enhance/snow_capitals.lua")
             assertTrue(snow.contains("context:push_input(upper:lower())"))
+            // o 引导：即使没开「定位补码」，冰雪四拼修正自己也要把数字送进 Rime，
+            // 否则 o4f60 / o123 会被宿主当普通数字直接上屏。
+            assertEquals("0123456789".toSet(), host.commitChars.getValue("rime_ice").toSet())
             assertTrue(host.files.getValue("lua/cyime_input_enhance/bootstrap.lua")
                 .contains("if result == kPassThrough then return kNoop end"))
 
