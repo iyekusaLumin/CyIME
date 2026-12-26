@@ -173,7 +173,7 @@ class InputEnhancePluginTest {
             assertEquals("switch", types["feature_insert_repeat"])
             assertEquals("switch", types["feature_position"])
             assertEquals("switch", types["feature_uppercase_commit"])
-            assertEquals("switch", types["feature_snow_capitals"])
+            assertFalse("冰雪四拼专属功能已从通用插件移出", types.containsKey("feature_snow_capitals"))
             assertEquals("folder", types["featureDir"])
             assertEquals("text", types["select_first_key"])
             assertEquals("text", types["select_last_key"])
@@ -323,50 +323,6 @@ class InputEnhancePluginTest {
     }
 
     @Test
-    fun `snow capitals feature routes uppercase to the schema without plugin fallback`() {
-        val host = FakeRimeHost(baseFiles)
-        val store = MemoryConfigStore()
-        val rt = newRuntime(host, store)
-        try {
-            assertTrue(rt.load())
-            assertTrue(rt.callOnLoad())
-
-            // 只开四拼大写续码：host 必须把大写键交给 Rime（always），
-            // 但不能同时启用插件的「无候选大写直出」fallback，否则会在续码途中截走大写。
-            rt.setFeature(store, "snow_capitals", true)
-            assertEquals("always", host.capitals["rime_ice"])
-            assertTrue(host.files.containsKey("lua/cyime_input_enhance/snow_capitals.lua"))
-            val config = host.files.getValue("lua/cyime_input_enhance/config.lua")
-            assertTrue(config.contains("order = { \"snow_capitals\" }"))
-            assertTrue(config.contains("uppercase_fallback = false"))
-            val snow = host.files.getValue("lua/cyime_input_enhance/snow_capitals.lua")
-            assertTrue(snow.contains("context:push_input(upper:lower())"))
-            // o 引导：即使没开「定位补码」，冰雪四拼修正自己也要把数字送进 Rime，
-            // 否则 o4f60 / o123 会被宿主当普通数字直接上屏。
-            assertEquals("0123456789".toSet(), host.commitChars.getValue("rime_ice").toSet())
-            assertTrue(host.files.getValue("lua/cyime_input_enhance/bootstrap.lua")
-                .contains("if result == kPassThrough then return kNoop end"))
-
-            // 4 码满后必须先调用 snow_capitals；即使同时开着重复/插入/大写直出，
-            // 它也自己消费按键，后面这些大写规则没有机会执行。
-            for (feature in listOf("repeat_rules", "insert_repeat", "uppercase_commit")) {
-                rt.setFeature(store, feature, true)
-            }
-            val withAll = host.files.getValue("lua/cyime_input_enhance/config.lua")
-            assertTrue(withAll.contains("order = { \"snow_capitals\", \"repeat_rules\", \"insert_repeat\", \"uppercase_commit\" }"))
-            assertTrue(withAll.contains("uppercase_fallback = true"))
-
-            for (feature in listOf("snow_capitals", "repeat_rules", "insert_repeat", "uppercase_commit")) {
-                rt.setFeature(store, feature, false)
-            }
-            assertEquals("off", host.capitals["rime_ice"])
-            assertFalse(host.files.keys.any { it.startsWith("lua/cyime_input_enhance/") })
-        } finally {
-            rt.close()
-        }
-    }
-
-    @Test
     fun `digit actions and select character keys have defaults and can be configured`() {
         val host = FakeRimeHost(baseFiles)
         val store = MemoryConfigStore()
@@ -418,106 +374,32 @@ class InputEnhancePluginTest {
     }
 
     @Test
-    fun `snow capitals lua appends uppercase as a lowercase continuation after four codes`() {
+    fun `dedicated snow plugin has its own namespace and keeps snow capitals`() {
+        val dir = File("../../snow-support/plugin")
+        assumeTrue("未找到 snow-support/plugin", File(dir, "main.lua").isFile)
         val host = FakeRimeHost(baseFiles)
         val store = MemoryConfigStore()
-        val rt = newRuntime(host, store)
+        val rt = LuaScriptRuntime(
+            pluginId = "com.kingzcheung.xime.plugin.snow_support",
+            pluginDir = dir,
+            entryScript = "main.lua",
+            configStore = store,
+            rimeHostApi = host,
+        )
         try {
             assertTrue(rt.load())
             assertTrue(rt.callOnLoad())
             rt.setFeature(store, "snow_capitals", true)
-            val globals = JsePlatform.standardGlobals()
-            // Rime 的 Lua 自带 utf8 库；LuaJ 的 standardGlobals 没有，这里只补 ASCII 测试需要的 char。
-            globals.set("utf8", globals.load("return { char = string.char }").call())
-            val rules = globals.load(host.files.getValue("lua/cyime_input_enhance/rules.lua"), "@rules").call()
-            val source = host.files.getValue("lua/cyime_input_enhance/snow_capitals.lua")
-                .replace("local rules = require \"cyime_input_enhance.rules\"", "local rules = ...")
-            val snow = globals.load(source, "@snow_capitals").call(rules)
-            globals.set("snow", snow)
-            val results = globals.load(
-                """
-                local function ev(code)
-                  return {
-                    keycode = code,
-                    release = function() return false end, ctrl = function() return false end,
-                    alt = function() return false end, super = function() return false end,
-                    shift = function() return false end, caps = function() return false end,
-                  }
-                end
-                local function ctx(input, popping, ascii)
-                  local c = {
-                    input = input,
-                    get_option = function(self, name)
-                      if name == "popping" then return popping end
-                      if name == "ascii_mode" then return ascii end
-                      return false
-                    end,
-                    composition = { toSegmentation = function()
-                      return { back = function() return { start = 0, _end = #input } end }
-                    end },
-                  }
-                  c.push_input = function(self, s) self.pushed = s end
-                  return c
-                end
-                local results = {}
-                local function run(name, code, input, popping, ascii, schema)
-                  local context = ctx(input, popping, ascii)
-                  results[name] = snow.func(ev(code), {
-                    engine = { context = context, schema = { schema_id = schema or "snow_sipin" } },
-                  })
-                  results[name .. "_push"] = context.pushed or ""
-                end
-                run("valid", 71, "whrm", true, false)
-                run("fourCodesThreeInitials", 71, "bfqi", true, false)
-                run("beoaRepeatA", 65, "beoa", true, false)
-                run("svmeRepeatA", 65, "svme", true, false)
-                run("whrmAppendA", 65, "whrm", true, false)
-                run("whrmaAppendA", 65, "whrma", true, false)
-                run("repeatW", 87, "zlvv", true, false)
-                run("poppingOff", 87, "zlvv", false, false)
-                run("oDigit", 49, "o4f60", true, false)
-                run("oUppercase", 71, "oabc", true, false)
-                run("short", 71, "whr", true, false)
-                run("lower", 103, "whrm", true, false)
-                run("ascii", 71, "whrm", true, true)
-                run("otherSchema", 71, "whrm", true, false, "rime_ice")
-                return results
-                """.trimIndent(),
-                "@snow_capitals_test",
-            ).call()
-            // 声母数 >= 4 时，插件自己把大写转小写追加并消费按键，不依赖 Snow 版本的 abbreviation 守卫。
-            assertEquals(1, results.get("valid").toint())
-            assertEquals("g", results.get("valid_push").tojstring())
-            // bfqi 虽然四个小写字母，但只有 b/f/q 三个声母，大写应留给重复规则。
-            assertEquals(2, results.get("fourCodesThreeInitials").toint())
-            assertEquals("", results.get("fourCodesThreeInitials_push").tojstring())
-            // beoa 只有 1 个声母、svme 只有 3 个声母：大写 A 不能续码，必须放行给重复（笨笨 / 为什么为什么）。
-            assertEquals(2, results.get("beoaRepeatA").toint())
-            assertEquals("", results.get("beoaRepeatA_push").tojstring())
-            assertEquals(2, results.get("svmeRepeatA").toint())
-            assertEquals("", results.get("svmeRepeatA_push").tojstring())
-            // whrm 有 4 个声母：大写 A 转小写 a 续码（whrma → 中华人民啊）；whrma 仍含 4 个声母，继续可续码。
-            assertEquals(1, results.get("whrmAppendA").toint())
-            assertEquals("a", results.get("whrmAppendA_push").tojstring())
-            assertEquals(1, results.get("whrmaAppendA").toint())
-            assertEquals("a", results.get("whrmaAppendA_push").tojstring())
-            // 用户案例：zlvv 首选「再来试试」后按 W，应是 zlvvw 的续码，不能走 W 重复。
-            assertEquals(1, results.get("repeatW").toint())
-            assertEquals("w", results.get("repeatW_push").tojstring())
-            // 不依赖 context:get_option("popping")：用户的真实 Snow 方案可能取不到该开关。
-            assertEquals(1, results.get("poppingOff").toint())
-            assertEquals("w", results.get("poppingOff_push").tojstring())
-            // o 引导中，数字键要放行给方案（跳过定位补码等）；大写续码不能误作用在 o 引导上。
-            assertEquals(3, results.get("oDigit").toint())
-            assertEquals("", results.get("oDigit_push").tojstring())
-            assertEquals(2, results.get("oUppercase").toint())
-            assertEquals(2, results.get("short").toint())
-            assertEquals("", results.get("short_push").tojstring())
-            assertEquals(2, results.get("lower").toint())
-            assertEquals(2, results.get("ascii").toint())
-            assertEquals(2, results.get("otherSchema").toint())
+            assertTrue(host.files.containsKey("lua/cyime_snow_support/snow_capitals.lua"))
+            assertTrue(host.files.containsKey("lua/cyime_snow_support/bootstrap.lua"))
+            assertFalse(host.files.keys.any { it.startsWith("lua/cyime_input_enhance/") })
+            assertTrue(host.files.getValue("lua/cyime_snow_support/config.lua")
+                .contains("order = { \"snow_capitals\" }"))
+            assertEquals("always", host.capitals["rime_ice"])
+            assertEquals("0123456789".toSet(), host.commitChars.getValue("rime_ice").toSet())
         } finally {
             rt.close()
         }
     }
+
 }
