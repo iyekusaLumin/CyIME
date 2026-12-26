@@ -345,16 +345,16 @@ class InputEnhancePluginTest {
             assertEquals("0123456789[]".toSet(), host.commitChars.getValue("rime_ice").toSet())
 
             store.data["digit_1_action"] = "select:4"
-            store.data["digit_2_action"] = "next:2"
-            store.data["digit_8_action"] = "next:1"
+            store.data["digit_2_action"] = "select:8"
+            store.data["digit_8_action"] = "move:5"
             store.data["digit_7_action"] = "move:9"
             store.data["select_first_key"] = ","
             store.data["select_last_key"] = "."
             rt.callChecked("applyAll")
             val custom = host.files.getValue("lua/cyime_input_enhance/config.lua")
             assertTrue(custom.contains("[\"1\"] = \"select:4\""))
-            assertTrue(custom.contains("[\"2\"] = \"next:2\""))
-            assertTrue(custom.contains("[\"8\"] = \"next:1\""))
+            assertTrue(custom.contains("[\"2\"] = \"select:8\""))
+            assertTrue(custom.contains("[\"8\"] = \"move:5\""))
             assertTrue(custom.contains("[\"7\"] = \"move:9\""))
             assertTrue(custom.contains("select_first_key = \",\""))
             assertTrue(custom.contains("select_last_key = \".\""))
@@ -399,8 +399,12 @@ class InputEnhancePluginTest {
             assertFalse(host.files.keys.any { it.startsWith("lua/cyime_input_enhance/") })
             assertTrue(host.files.getValue("lua/cyime_snow_support/config.lua")
                 .contains("order = { \"snow_capitals\" }"))
-            assertEquals("always", host.capitals["rime_ice"])
-            assertEquals("0123456789".toSet(), host.commitChars.getValue("rime_ice").toSet())
+            assertEquals("always", host.capitals["snow_sipin"])
+            assertEquals("0123456789".toSet(), host.commitChars.getValue("snow_sipin").toSet())
+            // 专用插件只能服务 snow_sipin，设置页不再陈列“应用到的方案”。
+            val schema = rt.callChecked("getSettingsSchema")
+            val keys = (1..schema.length()).map { schema.get(it).get("key").tojstring() }.toSet()
+            assertFalse(keys.contains("schemas"))
         } finally {
             rt.close()
         }
