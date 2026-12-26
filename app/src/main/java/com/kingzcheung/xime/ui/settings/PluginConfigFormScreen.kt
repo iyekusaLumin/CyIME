@@ -636,7 +636,7 @@ private fun UiNodeEditor(
             val parts = value.split(":", limit = 2)
             val primary = if (parts.size == 2 && parts[1] == "end") "move:end" else parts.getOrNull(0).orEmpty()
             val argument = if (parts.size == 2 && primary != "move:end") parts[1] else ""
-            val usesArgument = primary == "move" || primary == "select" || primary == "next"
+            val usesArgument = primary == "move" || primary == "select" || primary == "next" || primary == "prev"
             val secondary = field.secondaryOptions.ifEmpty { (1..9).map { it.toString() } }
             var primaryExpanded by remember(key) { mutableStateOf(false) }
             var secondaryExpanded by remember(key) { mutableStateOf(false) }
@@ -675,7 +675,7 @@ private fun UiNodeEditor(
                                     selected = primary == option,
                                     onClick = {
                                         val keep = if (argument in secondary) argument else secondary.firstOrNull().orEmpty()
-                                        value = if (option == "move" || option == "select" || option == "next")
+                                        value = if (option == "move" || option == "select" || option == "next" || option == "prev")
                                             "$option:$keep" else option
                                         persist()
                                         onSelectionChange()

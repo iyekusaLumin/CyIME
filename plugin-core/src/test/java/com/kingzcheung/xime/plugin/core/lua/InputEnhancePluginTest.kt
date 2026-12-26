@@ -347,6 +347,7 @@ class InputEnhancePluginTest {
             store.data["digit_1_action"] = "select:4"
             store.data["digit_2_action"] = "next:2"
             store.data["digit_8_action"] = "next:1"
+            store.data["digit_3_action"] = "prev:2"
             store.data["digit_7_action"] = "move:9"
             store.data["select_first_key"] = ","
             store.data["select_last_key"] = "."
@@ -355,6 +356,7 @@ class InputEnhancePluginTest {
             assertTrue(custom.contains("[\"1\"] = \"select:4\""))
             assertTrue(custom.contains("[\"2\"] = \"next:2\""))
             assertTrue(custom.contains("[\"8\"] = \"next:1\""))
+            assertTrue(custom.contains("[\"3\"] = \"prev:2\""))
             assertTrue(custom.contains("[\"7\"] = \"move:9\""))
             assertTrue(custom.contains("select_first_key = \",\""))
             assertTrue(custom.contains("select_last_key = \".\""))
