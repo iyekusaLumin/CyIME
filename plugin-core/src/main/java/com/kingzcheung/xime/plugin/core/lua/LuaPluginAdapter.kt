@@ -80,7 +80,6 @@ open class LuaPluginAdapter(
                 value = (m["value"] ?: m["content"])?.tojstring(),
                 defaultValue = m["defaultValue"]?.tojstring(),
                 options = stringList(m["options"] ?: LuaValue.NIL),
-                secondaryOptions = stringList(m["secondaryOptions"] ?: LuaValue.NIL),
                 placeholder = m["placeholder"]?.tojstring(),
                 helpText = m["helpText"]?.tojstring(),
                 unit = m["unit"]?.tojstring(),
@@ -108,7 +107,6 @@ open class LuaPluginAdapter(
         "textarea" -> UiNodeType.TEXTAREA
         "secret" -> UiNodeType.SECRET
         "select" -> UiNodeType.SELECT
-        "select_pair" -> UiNodeType.SELECT_PAIR
         "multi_select" -> UiNodeType.MULTI_SELECT
         "switch" -> UiNodeType.SWITCH
         "number" -> UiNodeType.NUMBER

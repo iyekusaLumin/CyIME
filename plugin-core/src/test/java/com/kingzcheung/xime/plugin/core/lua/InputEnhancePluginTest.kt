@@ -178,7 +178,7 @@ class InputEnhancePluginTest {
             assertEquals("text", types["select_first_key"])
             assertEquals("text", types["select_last_key"])
             for (digit in "0123456789") {
-                assertEquals("select_pair", types["digit_${digit}_action"])
+                assertEquals("select", types["digit_${digit}_action"])
             }
             // 整包覆盖首次备份的按钮在 0.1.1 实测会破坏 Rime 构建缓存，最终包不再暴露。
             assertFalse(types.containsKey("restoreInitial"))
