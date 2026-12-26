@@ -105,6 +105,8 @@ struct ProcessResult {
     bool isAsciiMode = false;
     bool hasNextPage = false;
     bool hasPrevPage = false;
+    // Rime 当前高亮候选在本页中的下标（0 起；Menu 的 highlighted_candidate_index）。
+    int highlightedCandidateIndex = 0;
     // T9 快照（仅 T9 会话活跃时填充）：左侧面板状态 + 首音节候选（"pinyin|len,..."）。
     // 合并进 getProcessResult 一次返回，避免 Kotlin 侧重复 JNI 取数（每键 5→3 次）。
     std::string t9PanelState;
@@ -124,6 +126,7 @@ struct CompositionResult {
     bool isAsciiMode = false;
     bool hasNextPage = false;
     bool hasPrevPage = false;
+    int highlightedCandidateIndex = 0;
 };
 
 // Rime 单例类
@@ -368,6 +371,7 @@ public:
         }
         result.hasNextPage = !context.menu.is_last_page;
         result.hasPrevPage = context.menu.page_no > 0;
+        result.highlightedCandidateIndex = std::max(0, context.menu.highlighted_candidate_index);
         rime->free_context(&context);
     } else {
         const char* input = rime->get_input(session_id_);
@@ -1238,6 +1242,7 @@ public:
             result.expandedOnly = expandedOnlyMarks(context.menu.page_no * context.menu.page_size, context.menu.num_candidates);
             result.hasNextPage = !context.menu.is_last_page;
             result.hasPrevPage = context.menu.page_no > 0;
+            result.highlightedCandidateIndex = std::max(0, context.menu.highlighted_candidate_index);
             rime->free_context(&context);
         }
 
@@ -2525,14 +2530,14 @@ static void ensureJniCache(JNIEnv* env) {
         jclass cls = env->FindClass("com/kingzcheung/xime/rime/RimeProcessResult");
         gRimeProcessResultClass = (jclass)env->NewGlobalRef(cls);
         gRimeProcessResultCtor = env->GetMethodID(gRimeProcessResultClass, "<init>",
-            "(ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lcom/kingzcheung/xime/rime/RimeCandidate;ZZZLjava/lang/String;Ljava/lang/String;)V");
+            "(ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lcom/kingzcheung/xime/rime/RimeCandidate;ZZZLjava/lang/String;Ljava/lang/String;I)V");
         env->DeleteLocalRef(cls);
     }
     if (!gRimeCompositionClass) {
         jclass cls = env->FindClass("com/kingzcheung/xime/rime/RimeComposition");
         gRimeCompositionClass = (jclass)env->NewGlobalRef(cls);
         gRimeCompositionCtor = env->GetMethodID(gRimeCompositionClass, "<init>",
-            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lcom/kingzcheung/xime/rime/RimeCandidate;ZZZ)V");
+            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lcom/kingzcheung/xime/rime/RimeCandidate;ZZZI)V");
         env->DeleteLocalRef(cls);
     }
 }
@@ -2792,7 +2797,8 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeProcessKeyAndGetResult(
         result.hasNextPage ? JNI_TRUE : JNI_FALSE,
         result.hasPrevPage ? JNI_TRUE : JNI_FALSE,
         jT9Panel,
-        jT9Options);
+        jT9Options,
+        static_cast<jint>(result.highlightedCandidateIndex));
 
     env->DeleteLocalRef(jCommitted);
     env->DeleteLocalRef(jInput);
@@ -2848,7 +2854,8 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeGetProcessResult(
         result.hasNextPage ? JNI_TRUE : JNI_FALSE,
         result.hasPrevPage ? JNI_TRUE : JNI_FALSE,
         jT9Panel,
-        jT9Options);
+        jT9Options,
+        static_cast<jint>(result.highlightedCandidateIndex));
 
     env->DeleteLocalRef(jCommitted);
     env->DeleteLocalRef(jInput);
@@ -3173,7 +3180,8 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeGetComposition(
         candidateArray,
         result.hasNextPage ? JNI_TRUE : JNI_FALSE,
         result.hasPrevPage ? JNI_TRUE : JNI_FALSE,
-        result.isAsciiMode ? JNI_TRUE : JNI_FALSE);
+        result.isAsciiMode ? JNI_TRUE : JNI_FALSE,
+        static_cast<jint>(result.highlightedCandidateIndex));
 
     env->DeleteLocalRef(jInput);
     env->DeleteLocalRef(jPreedit);

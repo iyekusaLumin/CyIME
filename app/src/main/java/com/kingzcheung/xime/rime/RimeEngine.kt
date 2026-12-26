@@ -32,6 +32,8 @@ data class RimeComposition @JvmOverloads constructor(
     val hasNextPage: Boolean,
     val hasPrevPage: Boolean,
     val isAsciiMode: Boolean,
+    /** 当前高亮候选在本页的 0 基下标（Rime Menu.highlighted_candidate_index）。 */
+    val selectedIndex: Int = 0,
     /** Engine composition revision; zero denotes no valid snapshot. */
     val engineRevision: Long = 0L,
 ) {
@@ -45,6 +47,7 @@ data class RimeComposition @JvmOverloads constructor(
                 candidates.contentEquals(other.candidates) &&
                 hasNextPage == other.hasNextPage &&
                 hasPrevPage == other.hasPrevPage &&
+                selectedIndex == other.selectedIndex &&
                 engineRevision == other.engineRevision &&
                 isAsciiMode == other.isAsciiMode
     }
@@ -57,6 +60,7 @@ data class RimeComposition @JvmOverloads constructor(
         result = 31 * result + hasNextPage.hashCode()
         result = 31 * result + hasPrevPage.hashCode()
         result = 31 * result + isAsciiMode.hashCode()
+        result = 31 * result + selectedIndex
         return 31 * result + engineRevision.hashCode()
     }
 }
@@ -80,6 +84,8 @@ data class RimeProcessResult @JvmOverloads constructor(
      * 由 JNI 一次计算，避免 Kotlin 侧重复取数。
      */
     val t9SyllableOptions: String = "",
+    /** 当前高亮候选在本页的 0 基下标（Rime Menu.highlighted_candidate_index）。 */
+    val selectedIndex: Int = 0,
     val engineRevision: Long = 0L,
 ) {
     override fun equals(other: Any?): Boolean {
@@ -94,6 +100,7 @@ data class RimeProcessResult @JvmOverloads constructor(
                 hasNextPage == other.hasNextPage &&
                 hasPrevPage == other.hasPrevPage &&
                 t9PanelState == other.t9PanelState &&
+                selectedIndex == other.selectedIndex &&
                 t9SyllableOptions == other.t9SyllableOptions && engineRevision == other.engineRevision
     }
 
@@ -108,6 +115,7 @@ data class RimeProcessResult @JvmOverloads constructor(
         result = 31 * result + hasPrevPage.hashCode()
         result = 31 * result + t9PanelState.hashCode()
         result = 31 * result + t9SyllableOptions.hashCode()
+        result = 31 * result + selectedIndex
         return 31 * result + engineRevision.hashCode()
     }
 }
@@ -122,6 +130,7 @@ fun RimeProcessResult.toComposition(): RimeComposition {
         hasNextPage = hasNextPage,
         hasPrevPage = hasPrevPage,
         isAsciiMode = isAsciiMode,
+        selectedIndex = selectedIndex,
         engineRevision = engineRevision,
     )
 }

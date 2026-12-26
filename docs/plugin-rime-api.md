@@ -28,6 +28,7 @@ capabilities:
 ## 设置页新增
 
 - `UiNodeType.FOLDER`（Lua type = `folder`）：设置页用系统目录选择器选文件夹，存 SAF URI。
+- `UiNodeType.SELECT_PAIR`（Lua type = `select_pair`）：一行两个下拉。`options` / `optionLabels` 是左栏选项，`secondaryOptions` 是右栏数字选项；值存为 `左侧值:右侧值`。左侧值自身含 `:`（如 `move:end`）或为无参数功能（如 `radical`）时右栏禁用，存原值。
 - `IPluginConfigurable.onConfigChanged(key, value)`：`switch` / `select` / `multi_select` / `entries` / `folder` 改完立即回调插件；文本框不逐字回调。
 - `host.resource.read(name)`：插件读取自己 `resources/` 下的文本资源。
 - `LuaPluginAdapter.getSettingsSchema()` 不再懒缓存，重新打开设置页即可看到插件扫描到的新功能文件。

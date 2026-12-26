@@ -1983,8 +1983,8 @@ fun KeyboardView(
                         smsVerificationCode = cs.smsVerificationCode,
                         clipboardImage = cs.clipboardImage,
                         clipboardExtractedCount = cs.clipboardExtractedCount,
-                        highlightIndex = if (expandedDataMode || !cs.usesT9CandidateNavigation(state.inputProfile)) 0
-                            else cs.highlightedCandidateIndex,
+                        // T9 的 candidateFocus 优先；普通 26 键使用 Rime 的候选高亮下标（插件 next:N 动作）。
+                        highlightIndex = if (expandedDataMode) 0 else cs.highlightedCandidateIndex,
                         hardwareHighlightIndex = hardwareCandidateHighlight,
                         associationHighlightIndex = cs.focusedT9AssociationIndex,
                         deletionRecovery = cs.isDeletionRecovery,

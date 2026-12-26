@@ -48,7 +48,8 @@ internal val CandidateState.focusedT9AssociationIndex: Int? get() = candidateFoc
 
 /** Missing/changed candidates reset to the first item, including after partial commit or editing. */
 val CandidateState.highlightedCandidateIndex: Int get() = candidateFocus
-    ?.takeIf { it.index in t9NavigationWords.indices && it.matches(this) }?.index ?: 0
+    ?.takeIf { it.index in t9NavigationWords.indices && it.matches(this) }?.index
+    ?: selectedIndex.takeIf { it in candidates.indices } ?: 0
 
 internal fun CandidateState.advanceT9Candidate(profile: InputProfile): CandidateState =
     moveT9Candidate(profile, 1)
@@ -68,8 +69,7 @@ private fun CandidateState.moveT9Candidate(profile: InputProfile, direction: Int
     return copy(candidateFocus = CandidateFocus.at(index, this))
 }
 
-internal fun CandidateState.spaceCandidateIndex(profile: InputProfile): Int =
-    if (usesT9CandidateNavigation(profile)) highlightedCandidateIndex else 0
+internal fun CandidateState.spaceCandidateIndex(profile: InputProfile): Int = highlightedCandidateIndex
 
 /** 开语音、手写前要先上屏的高亮候选：只有「下一项」把高亮移开首选时才有，和空格上屏同一个；否则 null（照旧按首选）。 */
 internal fun CandidateState.modeChangeCandidateIndex(profile: InputProfile): Int? =

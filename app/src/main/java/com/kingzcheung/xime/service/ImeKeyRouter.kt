@@ -2881,6 +2881,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     val capturedIsAscii = service.rimeEngine.isAsciiMode()
                     val capturedHasNext = service.rimeEngine.hasNextPage()
                     val capturedHasPrev = service.rimeEngine.hasPrevPage()
+                    val capturedSelectedIndex = service.rimeEngine.readQueuedComposition()?.selectedIndex ?: 0
                     // 候选词变换（hotPath 插件能力）：内联刷新路径（无 RimeProcessResult），
                     // key-processing 线程同步调用；ascii 场景不变换（调用点语义与 transformFor 一致）
                     val transformed = if (capturedInputText.isNotEmpty() && !capturedIsAscii) {
@@ -2918,6 +2919,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             isShowingRecentClipboard = false,
                             hasNextPage = capturedHasNext,
                             hasPrevPage = capturedHasPrev,
+                            selectedIndex = capturedSelectedIndex,
                             candidateActions = transformed?.actions ?: emptyList()
                         )
                         if (capturedIsAscii != service.uiState.value.isAsciiMode) {

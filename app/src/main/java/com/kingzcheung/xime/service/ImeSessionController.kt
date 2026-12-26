@@ -311,6 +311,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             isShowingRecentClipboard = false,
             hasNextPage = hasNextPage,
             hasPrevPage = hasPrevPage,
+            selectedIndex = composition.selectedIndex,
             hasExpandedExtras = bar.hasExpandedExtras,
             // 候选词变换映射（全键盘 pluginActions / T9 平行 actions；过滤仅展开项后保留真实引擎序号）
             candidateActions = if (isT9Schema) t9CandidateActions else bar.actions
@@ -465,6 +466,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             isShowingRecentClipboard = false,
             hasNextPage = result.hasNextPage,
             hasPrevPage = result.hasPrevPage,
+            selectedIndex = result.selectedIndex,
             hasExpandedExtras = bar.hasExpandedExtras,
             // 候选词变换映射（过滤仅展开项后保留真实引擎序号；T9 无分段且未裁切时同样保留）
             candidateActions = if (isT9Schema) {

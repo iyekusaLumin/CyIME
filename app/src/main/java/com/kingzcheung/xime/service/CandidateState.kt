@@ -10,6 +10,8 @@ data class CandidateState(
     val isComposing: Boolean = false,
     val hasNextPage: Boolean = false,
     val hasPrevPage: Boolean = false,
+    /** 引擎当前高亮候选的页内下标（Rime Menu.highlighted_candidate_index）；普通 26 键候选栏也使用它。 */
+    val selectedIndex: Int = 0,
     /** 引擎当前页里有没有藏进展开页的同类多余候选（如第 2 个起的时间/日期格式），有则保留展开入口。 */
     val hasExpandedExtras: Boolean = false,
     val associationCandidates: List<String> = emptyList(),
