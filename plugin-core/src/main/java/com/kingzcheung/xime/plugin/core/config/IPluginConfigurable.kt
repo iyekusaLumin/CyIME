@@ -13,6 +13,12 @@ enum class UiNodeType {
     TEXTAREA,
     SECRET,
     SELECT,
+    /**
+     * 双下拉组合字段（设置页紧凑布局）。`key` 的值是「左侧选项」或「左侧选项:右侧参数」；
+     * `options`/`optionLabels` 是左侧选项，`secondaryOptions` 是右侧数字选项。
+     * 左侧值本身含 `:`（如 `move:end`）或不带参数（如部首筛选）时右侧禁用。
+     */
+    SELECT_PAIR,
     MULTI_SELECT,
     SWITCH,
     NUMBER,
@@ -58,6 +64,8 @@ data class UiNode(
     val value: String? = null,
     val defaultValue: String? = null,
     val options: List<String> = emptyList(),
+    /** SELECT_PAIR 右侧数字选项；当前配置值 `kind:n` 时 n 必须从此表选。 */
+    val secondaryOptions: List<String> = emptyList(),
     val placeholder: String? = null,
     val helpText: String? = null,
     /** METRIC 单位。 */
