@@ -57,6 +57,8 @@ package com.kingzcheung.xime.plugin.core.lua.sdk
  *   是否送进 Rime。
  * - `host.rime.setCommitChars(schemaId, chars)`：有候选时，把这些单个字符（如 `"0123456789[]"`）
  *   从上滑/数字行/长按改送进 Rime；空串关闭。定位补码、以词定字使用。
+ * - `host.rime.setPreeditCursor(schemaId, enabled)`：为该方案打开/关闭预编辑编码里的 CyIME
+ *   自绘光标（闪烁竖线）；可编辑拼音/笔画方案自身已有编辑光标，不受此开关影响。
  * - `host.rime.folder.list(uri)` / `read(uri, name)` / `write(uri, name, text)`：用户用设置页 folder
  *   字段选过的 SAF 目录（平铺文件）。
  *

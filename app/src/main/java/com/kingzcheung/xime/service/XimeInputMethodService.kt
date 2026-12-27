@@ -1639,10 +1639,14 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         privacy.loadLockWordOrder(SettingsPreferences.isLockWordOrder(this))
         rimeEngine.doublePinyinKeysPreedit = com.kingzcheung.xime.settings.SpellingPatches.doublePinyinRawPreedit(this)
         rimeEngine.strokeGlyphPreedit = com.kingzcheung.xime.settings.SpellingPatches.strokeGlyphPreedit(this)
+        rimeEngine.preeditCursorSchemas = SettingsPreferences.pluginRimePreeditCursorSchemas(this)
         sharedPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == SettingsPreferences.KEY_DELETE_RECOVERY || key == null) {
                 if (!SettingsPreferences.isDeleteRecovery(this)) keyRouter.dismissDeletionRecovery()
                 else if (isInputViewShown) DeletionHomophones.warmUp(this)
+            }
+            if (key == null || key.startsWith(SettingsPreferences.PLUGIN_RIME_PREEDIT_CURSOR_PREFIX)) {
+                rimeEngine.preeditCursorSchemas = SettingsPreferences.pluginRimePreeditCursorSchemas(this)
             }
             if (key?.startsWith(com.kingzcheung.xime.settings.HardwareKeyboardPreferences.PREFIX) == true) {
                 uiState.value = uiState.value.copy(hardwareOptions = com.kingzcheung.xime.settings.HardwareKeyboardPreferences.read(this))

@@ -21,6 +21,9 @@ capabilities:
 - `setCommitChars(schemaId, chars)`：有候选时，把这些单个字符（如 `"0123456789[]"`）从上滑、
   数字行、长按改为送进 Rime，而不是在 `onCommitText` 里直接当字面上屏；空串关闭。
   定位补码用它接管 1/4/5/6/7（2/3 仍按方案规则选词），以词定字用它接管 `[` `]`。
+- `setPreeditCursor(schemaId, enabled)`：为该方案打开/关闭预编辑编码里的 CyIME 自绘光标（闪烁竖线）。
+  适用于外部/自定义方案（如冰雪四拼）里通过 `context:highlight()`、`caret_pos` 或定位补码移动过光标的情况；
+  可编辑拼音/笔画方案已有自己的编辑光标，不重复显示。独立于其他功能开关，关掉插件功能后仍保持该方案的设置，直到插件显式设为 false。
 - `folder.list(uri)`、`folder.read(uri, name)`、`folder.write(uri, name, text)`：用户通过设置页 `folder` 字段选择的公共目录（SAF tree URI），平铺文件。
 
 宿主侧实现见 `app/.../plugin/RimeHostApiImpl.kt`；沙箱桥接见 `LuaScriptRuntime.buildRimeTable`。

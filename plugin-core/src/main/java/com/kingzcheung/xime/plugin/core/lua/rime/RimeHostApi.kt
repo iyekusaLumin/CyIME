@@ -80,6 +80,12 @@ interface RimeHostApi {
      */
     fun setCommitChars(schemaId: String, chars: String): Boolean
 
+    /**
+     * 打开/关闭某个方案预编辑编码里 CyIME 自绘的光标（闪烁竖线）。
+     * 光标本来只在 Rime 给出的 caret 位置显示；可编辑拼音/笔画方案有自己的编辑光标，不受此设置影响。
+     */
+    fun setPreeditCursor(schemaId: String, enabled: Boolean): Boolean
+
     fun folderList(uri: String): List<RimeFolderEntry>?
 
     fun folderRead(uri: String, name: String): String?

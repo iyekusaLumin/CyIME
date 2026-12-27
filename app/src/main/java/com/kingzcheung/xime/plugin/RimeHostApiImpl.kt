@@ -188,6 +188,14 @@ class RimeHostApiImpl(
         }.getOrDefault(false)
     }
 
+    override fun setPreeditCursor(schemaId: String, enabled: Boolean): Boolean {
+        if (!SCHEMA_ID.matches(schemaId)) return false
+        return runCatching {
+            SettingsPreferences.setPluginRimePreeditCursor(app, schemaId, enabled)
+            true
+        }.getOrDefault(false)
+    }
+
     override fun folderList(uri: String): List<RimeFolderEntry>? {
         val tree = parseTree(uri) ?: return null
         val children = runCatching { rootChildren(tree) }.getOrNull() ?: return null

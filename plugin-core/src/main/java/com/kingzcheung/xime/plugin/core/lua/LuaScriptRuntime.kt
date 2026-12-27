@@ -835,6 +835,11 @@ class LuaScriptRuntime(
                 rimeHostApi?.setCommitChars(args.arg1().tojstring(), args.arg(2).tojstring()) == true
             )
         })
+        rime.set("setPreeditCursor", luaFunction { args ->
+            LuaValue.valueOf(
+                rimeHostApi?.setPreeditCursor(args.arg1().tojstring(), args.arg(2).toboolean()) == true
+            )
+        })
 
         val folder = LuaTable()
         folder.set("list", luaFunction { args ->

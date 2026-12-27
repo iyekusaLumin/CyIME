@@ -848,7 +848,7 @@ class RimeEngine {
         if (profile.layout.kind != com.kingzcheung.xime.settings.LayoutKind.T9 || input.isEmpty() ||
             (profile.scheme != com.kingzcheung.xime.settings.InputScheme.PINYIN &&
                 profile.scheme != com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN))
-            return markInteriorPreeditCaret(reading, input, profile)
+            return markInteriorPreeditCaret(reading, input, schema, profile)
         val separators = nativeT9ManualSeparators()
         if (separators == null) t9InitialBeforeSplit = null
         return t9MarkedPreedit(input, reading, separators,
@@ -861,8 +861,9 @@ class RimeEngine {
      * 候选条会按现有逻辑高亮并闪烁它；光标在末尾也画（和普通编辑框的光标一样看得见光标落在哪）。
      * 可编辑拼音/笔画方案有自己的编辑光标，不重复处理。
      */
-    private fun markInteriorPreeditCaret(preedit: String, input: String,
+    private fun markInteriorPreeditCaret(preedit: String, input: String, schema: String,
                                          profile: com.kingzcheung.xime.settings.InputProfile): String {
+        if (schema !in preeditCursorSchemas) return preedit
         if (profile.layout.kind == com.kingzcheung.xime.settings.LayoutKind.T9) return preedit
         if (profile.capabilities.editablePinyin || profile.capabilities.editableStrokeCode) return preedit
         if (input.isEmpty() || preedit.isEmpty()) return preedit
@@ -947,6 +948,12 @@ class RimeEngine {
      * 没对上候选的那段 Rime 照原样给字母，这里一起换，整串不会一半字母一半笔画（11-18）。
      */
     @Volatile var strokeGlyphPreedit = false
+
+    /**
+     * 插件（通用输入增强 / 冰雪四拼支持）按方案开启“显示编码光标”的集合。
+     * 由输入法服务在启动和 prefs 变化时赋值；空集表示不显示（默认）。
+     */
+    @Volatile var preeditCursorSchemas: Set<String> = emptySet()
 
     /** 已选定的中文原样留着，后面的数字按首选读音换成双拼键；换不了时照原来显示。 */
     private fun t9DoublePinyinPreedit(input: String, preedit: String, spelling: String, schema: String): String {

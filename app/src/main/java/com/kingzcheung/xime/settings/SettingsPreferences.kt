@@ -1634,6 +1634,24 @@ object SettingsPreferences {
         getPrefs(context).edit().putString("plugin_rime_commit_chars_$schemaId", chars).apply()
     }
 
+    /** 插件为各方案开启的预编辑编码光标（闪烁竖线）设置前缀；值为 Boolean。 */
+    const val PLUGIN_RIME_PREEDIT_CURSOR_PREFIX = "plugin_rime_preedit_cursor_"
+
+    fun pluginRimePreeditCursor(context: Context, schemaId: String): Boolean =
+        getPrefs(context).getBoolean(PLUGIN_RIME_PREEDIT_CURSOR_PREFIX + schemaId, false)
+
+    fun setPluginRimePreeditCursor(context: Context, schemaId: String, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(PLUGIN_RIME_PREEDIT_CURSOR_PREFIX + schemaId, enabled).apply()
+    }
+
+    /** 当前开启了预编辑光标的方案集合；服务在启动和设置变化时读一次，供 RimeEngine 显示层判断。 */
+    fun pluginRimePreeditCursorSchemas(context: Context): Set<String> =
+        getPrefs(context).all.mapNotNull { (key, value) ->
+            if (value == true && key.startsWith(PLUGIN_RIME_PREEDIT_CURSOR_PREFIX))
+                key.removePrefix(PLUGIN_RIME_PREEDIT_CURSOR_PREFIX)
+            else null
+        }.toSet()
+
     /** 插件运行中被拒绝访问、待用户授权的域名集合（供 UI 显眼展示并引导授权）。 */
     fun getPluginPendingHosts(context: Context, pluginId: String): Set<String> {
         val raw = getPrefs(context).getString("plugin_net_pending_$pluginId", "") ?: ""

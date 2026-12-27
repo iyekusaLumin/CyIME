@@ -36,6 +36,7 @@ class InputEnhancePluginTest {
         var deployCalls = 0
         val capitals = HashMap<String, String>()
         val commitChars = HashMap<String, String>()
+        val preeditCursors = HashMap<String, Boolean>()
         val treeUri = "content://test/tree/cyime-enhance"
         var folderFiles: Map<String, String> = emptyMap()
 
@@ -94,6 +95,9 @@ class InputEnhancePluginTest {
         }
         override fun setCommitChars(schemaId: String, chars: String): Boolean {
             commitChars[schemaId] = chars; return true
+        }
+        override fun setPreeditCursor(schemaId: String, enabled: Boolean): Boolean {
+            preeditCursors[schemaId] = enabled; return true
         }
         override fun folderList(uri: String): List<RimeFolderEntry>? =
             if (uri == treeUri) folderFiles.map { (name, text) ->
@@ -174,6 +178,7 @@ class InputEnhancePluginTest {
             assertEquals("switch", types["feature_position"])
             assertEquals("switch", types["feature_uppercase_commit"])
             assertFalse("冰雪四拼专属功能已从通用插件移出", types.containsKey("feature_snow_capitals"))
+            assertEquals("switch", types["show_preedit_cursor"])
             assertEquals("folder", types["featureDir"])
             assertEquals("text", types["select_first_key"])
             assertEquals("text", types["select_last_key"])
@@ -201,6 +206,7 @@ class InputEnhancePluginTest {
             assertEquals(1, host.deployCalls)
             assertEquals("off", host.capitals["rime_ice"])
             assertEquals("[]", host.commitChars["rime_ice"])
+            assertTrue("编码光标默认开启且由插件按方案告知宿主", host.preeditCursors["rime_ice"] == true)
             assertTrue(host.files.containsKey("lua/cyime_input_enhance/select_character.lua"))
             assertTrue(host.files.getValue("lua/cyime_input_enhance/config.lua").contains("order = { \"select_character\" }"))
             val once = host.files.getValue("rime_ice.custom.yaml")
@@ -241,6 +247,14 @@ class InputEnhancePluginTest {
             assertEquals(original, host.files["rime_ice.custom.yaml"])
             assertEquals("off", host.capitals["rime_ice"])
             assertEquals("", host.commitChars["rime_ice"])
+            // 光标开关独立于其它功能：关掉全部功能，光标仍按自己的开关显示。
+            assertTrue(host.preeditCursors["rime_ice"] == true)
+            store.data["show_preedit_cursor"] = "false"
+            rt.configChanged("show_preedit_cursor", "false")
+            assertFalse(host.preeditCursors["rime_ice"] == true)
+            store.data["show_preedit_cursor"] = "true"
+            rt.configChanged("show_preedit_cursor", "true")
+            assertTrue(host.preeditCursors["rime_ice"] == true)
             assertTrue(host.deployCalls >= 7)
         } finally {
             rt.close()
@@ -403,10 +417,15 @@ class InputEnhancePluginTest {
                 .contains("order = { \"snow_capitals\" }"))
             assertEquals("always", host.capitals["snow_sipin"])
             assertEquals("0123456789".toSet(), host.commitChars.getValue("snow_sipin").toSet())
+            assertTrue(host.preeditCursors["snow_sipin"] == true)
             // 专用插件只能服务 snow_sipin，设置页不再陈列“应用到的方案”。
             val schema = rt.callChecked("getSettingsSchema")
             val keys = (1..schema.length()).map { schema.get(it).get("key").tojstring() }.toSet()
             assertFalse(keys.contains("schemas"))
+            assertTrue(keys.contains("show_preedit_cursor"))
+            store.data["show_preedit_cursor"] = "false"
+            rt.configChanged("show_preedit_cursor", "false")
+            assertFalse(host.preeditCursors["snow_sipin"] == true)
         } finally {
             rt.close()
         }
