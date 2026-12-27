@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 object PluginManager {
 
@@ -106,6 +108,29 @@ object PluginManager {
         get() = requireContext().installerManager
 
     private val managerScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val initialLoadDone = CountDownLatch(1)
+    @Volatile private var initialLoadFinished = false
+
+    /** 首轮启用插件已经挂到 [pluginInstances]（成功或失败都会放行）；语音等按需服务据此避免抢跑。 */
+    private fun markInitialLoadFinished() {
+        if (!initialLoadFinished) initialLoadFinished = true
+        initialLoadDone.countDown()
+    }
+
+    /**
+     * 等待首轮 [loadEnabledPlugins] 结束，最多 [timeoutMs] 毫秒。
+     * 已加载完时立即返回；只在后台线程使用，不能放在键盘主线程。
+     */
+    fun awaitInitialPluginLoad(timeoutMs: Long): Boolean {
+        if (initialLoadFinished) return true
+        if (!isInitialized) return false
+        return try {
+            initialLoadDone.await(timeoutMs.coerceAtLeast(0L), TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+    }
 
     private fun requireContext(): PluginFrameworkContext {
         return frameworkContext
@@ -140,6 +165,8 @@ object PluginManager {
                 Log.d(TAG, "onSetup completed successfully")
             } catch (e: Exception) {
                 Log.e(TAG, "onSetup failed", e)
+            } finally {
+                markInitialLoadFinished()
             }
         }
         Log.d(TAG, "Initialization complete (onSetup running in background)")
@@ -177,10 +204,14 @@ object PluginManager {
 
     suspend fun loadEnabledPlugins(): Int {
         Log.d(TAG, "loadEnabledPlugins called")
-        val result = requireContext().lifecycleManager.loadEnabledPlugins()
-        updateFlows()
-        Log.d(TAG, "loadEnabledPlugins result: $result")
-        return result
+        try {
+            val result = requireContext().lifecycleManager.loadEnabledPlugins()
+            updateFlows()
+            Log.d(TAG, "loadEnabledPlugins result: $result")
+            return result
+        } finally {
+            markInitialLoadFinished()
+        }
     }
 
     /** 设置页用的临时实例，见 [PluginLifecycleManager.openForSettings]。 */

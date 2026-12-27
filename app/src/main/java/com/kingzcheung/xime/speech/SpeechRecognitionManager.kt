@@ -11,6 +11,7 @@ import android.util.Log
 
 import androidx.annotation.RequiresPermission
 import com.kingzcheung.xime.plugin.ExtensionManager
+import com.kingzcheung.xime.plugin.core.runtime.PluginManager
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.settings.InputLanguage
 import com.kingzcheung.xime.util.FileLogger
@@ -484,6 +485,12 @@ class SpeechRecognitionManager(
         if (OnlineSpeechApi.isSelected(context) && OnlineSpeechApi.isConfigured(context)) {
             return OnlineApiAsrBackend(context, localFallback = { AsrBackendFactory.create(context) },
                 onNotice = { message -> mainHandler.post { noticeCallback?.invoke(message) } })
+        }
+        // 应用刚启动/刚更新时，已启用的插件在后台线程挂载。麦克风抢在挂载完成前按下时，
+        // 以前会误以为没有在线语音插件而回退到本地模型，弹出“需要下载模型”；随后插件挂好又能用。
+        // 这里只在后台加载线程有界等首轮挂载，已就绪时零等待，不阻塞键盘 UI。
+        if (!PluginManager.awaitInitialPluginLoad(5_000L)) {
+            FileLogger.w(TAG, "online speech plugins still loading; falling back to local backend")
         }
         val enabledPlugins = ExtensionManager.getEnabledAsrPlugins(context)
         if (enabledPlugins.isEmpty()) return null
