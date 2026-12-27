@@ -291,6 +291,59 @@ class InputEnhancePluginTest {
     }
 
     @Test
+    fun `direct lua commit keeps selected prefix segments and replaces only current segment`() {
+        val files = listOf(
+            File("../../input-enhance/plugin/resources/lib/rules.lua"),
+            File("../../snow-support/plugin/resources/lib/rules.lua"),
+        )
+        for (file in files) {
+            assumeTrue("未找到 ${file.path}", file.isFile)
+            val globals = JsePlatform.standardGlobals()
+            globals.set("rules", globals.load(file.readText(), "@rules").call())
+            val harness = """
+                local function seg(status, text)
+                  return {
+                    status = status,
+                    text = text,
+                    get_selected_candidate = function(self) return { text = self.text } end,
+                  }
+                end
+                local function run(segments)
+                  local committed = {}
+                  local cleared = false
+                  local engine = {
+                    commit_text = function(self, text) committed[#committed + 1] = text end,
+                  }
+                  local context = {
+                    composition = {
+                      toSegmentation = function(self)
+                        return {
+                          get_segments = function(self2) return segments end,
+                        }
+                      end,
+                    },
+                    clear = function(self) cleared = true end,
+                  }
+                  rules.commit(engine, context, "饿饿")
+                  return table.concat(committed, "+") .. "/" .. tostring(cleared)
+                end
+                return table.concat({
+                  run({ seg("kSelected", "好"), seg("kGuess", "饿") }),
+                  run({ seg("kConfirmed", "好"), seg("kGuess", "饿") }),
+                  run({ seg("kSelected", "好"), seg("kSelected", "饿") }),
+                  run({ seg("kGuess", "饿") }),
+                }, "|")
+            """.trimIndent()
+            val actual = globals.load(harness, "@rules-test").call().tojstring()
+            assertEquals(
+                "${file.path}: 已选定/确认的前缀要保留，最后一个待选段由规则结果替换",
+                "好饿饿/true|好饿饿/true|好饿饿/true|饿饿/true",
+                actual,
+            )
+        }
+    }
+
+    @Test
     fun `external feature metadata drives switch discovery and host routing`() {
         val host = FakeRimeHost(baseFiles)
         host.folderFiles = mapOf(
