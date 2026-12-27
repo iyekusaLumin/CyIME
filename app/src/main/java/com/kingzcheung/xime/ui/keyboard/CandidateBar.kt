@@ -2832,9 +2832,12 @@ internal fun FixedCandidateStrip(
         androidx.compose.runtime.snapshotFlow { focusedBounds }.collectLatest { target ->
             if (target == null) return@collectLatest
             if (highlightShown && highlightMove.animateNext) {
-                highlightMove.animateNext = false
                 highlightBox.animateTo(target, androidx.compose.animation.core.tween(CANDIDATE_SLIDE_MS * 2,
                     easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                // 动画途中因为换候选的重新布局又有新目标时 collectLatest 会取消这次 animateTo；
+                // 这时不清 animateNext，下一次仍从当前值滑向新目标。原先在开始前就清掉，第二次
+                // onGloballyPositioned 会走 snapTo，看起来就是高亮突然闪到新位置。
+                highlightMove.animateNext = false
             } else { highlightBox.snapTo(target); highlightShown = true }
         }
     }
@@ -3089,6 +3092,9 @@ private fun ScrollableCandidateRow(
     firstScreenOnly: Boolean = false,
 ) {
     val start = shown.first.takeUnless { shown.isEmpty() } ?: 0
+    // 旧的高亮项在焦点移到下一项时也会走 DisposableEffect.onDispose；只有它仍是当前焦点
+    // （例如被滑出屏幕、列表移除）才算“高亮没了”。否则每次换候选都把底色停画一帧，看起来会闪。
+    val latestFocused by rememberUpdatedState(focused)
     val showDividers = candidateDividersShown(itemSpacing, itemPadding)
     val itemDividerColor = candidateDividerColor(visuals.textColor)
     // 新编码或键盘焦点换了一屏：直接从那一屏开始，不带上一次滑到的位置。
@@ -3205,7 +3211,7 @@ private fun ScrollableCandidateRow(
             // 栏边藏起来的候选两边不画竖线，免得竖线孤零零挂在栏边。
             val divided = showDividers && index > 0 && !hidden && (index - 1) !in cutAtEdge
             val numbered = index < candidates.size
-            if (index == focused) DisposableEffect(Unit) { onDispose { onFocusedGone() } }
+            if (index == focused) DisposableEffect(Unit) { onDispose { if (latestFocused == index) onFocusedGone() } }
             // 选中的候选停在栏边被藏起来：选中底色也先不画。
             if (index == focused && hidden) SideEffect { onFocusedGone() }
             CandidateItem(candidateNumberedText(all[index], index, showNumberLabels && numbered), index, {

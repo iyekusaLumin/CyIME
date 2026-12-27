@@ -847,11 +847,34 @@ class RimeEngine {
         val reading = displayReading(input, preedit, candidates, schema, profile)
         if (profile.layout.kind != com.kingzcheung.xime.settings.LayoutKind.T9 || input.isEmpty() ||
             (profile.scheme != com.kingzcheung.xime.settings.InputScheme.PINYIN &&
-                profile.scheme != com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN)) return reading
+                profile.scheme != com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN))
+            return markInteriorPreeditCaret(reading, input, profile)
         val separators = nativeT9ManualSeparators()
         if (separators == null) t9InitialBeforeSplit = null
         return t9MarkedPreedit(input, reading, separators,
             profile.scheme == com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN, t9InitialBeforeSplit)
+    }
+
+    /**
+     * 外部方案（如冰雪四拼）用插件把光标移进未确认编码中间后，Rime 的 preedit 只回显剩余编码，
+     * 没有 CyIME 自己那条自绘编辑光标。这里按 Rime 的 caret_pos 在显示串里插一个 PREEDIT_CARET，
+     * 候选条会按现有逻辑高亮并闪烁它；光标在末尾也画（和普通编辑框的光标一样看得见光标落在哪）。
+     * 可编辑拼音/笔画方案有自己的编辑光标，不重复处理。
+     */
+    private fun markInteriorPreeditCaret(preedit: String, input: String,
+                                         profile: com.kingzcheung.xime.settings.InputProfile): String {
+        if (profile.layout.kind == com.kingzcheung.xime.settings.LayoutKind.T9) return preedit
+        if (profile.capabilities.editablePinyin || profile.capabilities.editableStrokeCode) return preedit
+        if (input.isEmpty() || preedit.isEmpty()) return preedit
+        if (com.kingzcheung.xime.service.PREEDIT_CARET in preedit || preedit.contains('\u2038')) return preedit
+        val snapshot = nativePinyinEditSnapshot()
+        if (snapshot.size < 5) return preedit
+        val actualInput = snapshot[0]
+        val caret = snapshot[1].toIntOrNull() ?: return preedit
+        val confirmed = snapshot[2].toIntOrNull()?.coerceIn(0, actualInput.length) ?: return preedit
+        if (actualInput.isEmpty() || caret > actualInput.length || caret < confirmed) return preedit
+        if (caret == actualInput.length) return preedit + com.kingzcheung.xime.service.PREEDIT_CARET
+        return com.kingzcheung.xime.service.markPreeditCaret(preedit, actualInput, caret, confirmed) ?: preedit
     }
 
     private fun displayReading(input: String, preedit: String, candidates: Array<RimeCandidate>?,

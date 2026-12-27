@@ -358,9 +358,10 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         // belongs there, never in the app behind it. 26-key search wrote it into the app's field and it
         // stayed after search closed (10-30 device check); all three callers pass through here.
         if (service.uiState.value.inputTarget.isInternal) return
-        // 日语光标在读音中间：竖线不写进输入框，输入框的光标放在那里（11-05 用户反馈）。
+        // 光标在读音中间（日语、可编辑拼音，或用插件定位补码移到外部方案编码中间）：
+        // 竖线只是候选条的显示记号，不写进输入框；把输入框的光标放到那个位置。
         val caret = displayText.indexOf(PREEDIT_CARET)
-        if (caret >= 0 && service.uiState.value.inputProfile.capabilities.japaneseConversion) {
+        if (caret >= 0) {
             showInputBoxCompositionWithCaret(ic, displayText.removeRange(caret, caret + 1), caret)
             return
         }
