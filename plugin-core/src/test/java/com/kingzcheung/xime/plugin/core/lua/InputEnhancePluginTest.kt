@@ -178,7 +178,8 @@ class InputEnhancePluginTest {
             assertEquals("switch", types["feature_position"])
             assertEquals("switch", types["feature_uppercase_commit"])
             assertFalse("冰雪四拼专属功能已从通用插件移出", types.containsKey("feature_snow_capitals"))
-            assertEquals("switch", types["show_preedit_cursor"])
+            // 0.2.8 起编码光标开关只属于冰雪四拼支持插件，通用插件不再提供。
+            assertFalse(types.containsKey("show_preedit_cursor"))
             assertEquals("folder", types["featureDir"])
             assertEquals("text", types["select_first_key"])
             assertEquals("text", types["select_last_key"])
@@ -206,7 +207,7 @@ class InputEnhancePluginTest {
             assertEquals(1, host.deployCalls)
             assertEquals("off", host.capitals["rime_ice"])
             assertEquals("[]", host.commitChars["rime_ice"])
-            assertTrue("编码光标默认开启且由插件按方案告知宿主", host.preeditCursors["rime_ice"] == true)
+            assertFalse("通用插件不再设置编码光标", host.preeditCursors.containsKey("rime_ice"))
             assertTrue(host.files.containsKey("lua/cyime_input_enhance/select_character.lua"))
             assertTrue(host.files.getValue("lua/cyime_input_enhance/config.lua").contains("order = { \"select_character\" }"))
             val once = host.files.getValue("rime_ice.custom.yaml")
@@ -247,14 +248,7 @@ class InputEnhancePluginTest {
             assertEquals(original, host.files["rime_ice.custom.yaml"])
             assertEquals("off", host.capitals["rime_ice"])
             assertEquals("", host.commitChars["rime_ice"])
-            // 光标开关独立于其它功能：关掉全部功能，光标仍按自己的开关显示。
-            assertTrue(host.preeditCursors["rime_ice"] == true)
-            store.data["show_preedit_cursor"] = "false"
-            rt.configChanged("show_preedit_cursor", "false")
-            assertFalse(host.preeditCursors["rime_ice"] == true)
-            store.data["show_preedit_cursor"] = "true"
-            rt.configChanged("show_preedit_cursor", "true")
-            assertTrue(host.preeditCursors["rime_ice"] == true)
+            assertFalse(host.preeditCursors.containsKey("rime_ice"))
             assertTrue(host.deployCalls >= 7)
         } finally {
             rt.close()
@@ -388,6 +382,28 @@ class InputEnhancePluginTest {
             val errors = rt.callChecked("applyAll")
             assertFalse(errors.isnil())
             assertTrue(errors.tojstring().contains("数字键 5 的动作无效"))
+        } finally {
+            rt.close()
+        }
+    }
+
+    @Test
+    fun `upgrade from 0-2-7 clears generic plugin legacy preedit cursor prefs`() {
+        val host = FakeRimeHost(baseFiles)
+        host.preeditCursors["rime_ice"] = true
+        val store = MemoryConfigStore()
+        store.data["show_preedit_cursor"] = "true"
+        store.data["managed_cursor_schemas"] = "rime_ice"
+        val rt = newRuntime(host, store)
+        try {
+            assertTrue(rt.load())
+            assertTrue(rt.callOnLoad())
+            assertFalse(host.preeditCursors["rime_ice"] == true)
+            assertFalse(store.data.containsKey("managed_cursor_schemas"))
+            assertFalse(store.data.containsKey("show_preedit_cursor"))
+            val schema = rt.callChecked("getSettingsSchema")
+            val keys = (1..schema.length()).map { schema.get(it).get("key").tojstring() }.toSet()
+            assertFalse(keys.contains("show_preedit_cursor"))
         } finally {
             rt.close()
         }

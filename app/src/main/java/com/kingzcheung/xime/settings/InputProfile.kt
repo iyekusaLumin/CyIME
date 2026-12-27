@@ -74,13 +74,19 @@ data class InputCapabilities(
      * （左栏选音节、逗号键分词还是只认 [editablePinyin]）。
      */
     val editableStrokeCode: Boolean = false,
+    /**
+     * 外置方案的编码可以打开 CyIME 的编码编辑条（长按空格横滑、点候选栏编码）挪光标、删改。
+     * 只放行编辑能力，不算拼音：音节栏、双拼纠错、模糊音等仍按 [scheme] / [id] 判断。
+     * 目前只给冰雪四拼 snow_sipin 打开（四声母/顶功方案的特殊码不走拼音补全）。
+     */
+    val editableExternalCode: Boolean = false,
     /** 编码分大小写（英文单词方案打 Hello 出 Hello）：改编码时不能把字母转成小写。 */
     val caseSensitiveCode: Boolean = false,
     val kanaCase: Boolean = false,
     val japaneseConversion: Boolean = false,
 ) {
     /** 组字区的编码能打开编辑条改：拼音系或笔画。 */
-    val editableCode: Boolean get() = editablePinyin || editableStrokeCode
+    val editableCode: Boolean get() = editablePinyin || editableStrokeCode || editableExternalCode
 }
 
 data class InputProfile(
@@ -171,6 +177,7 @@ object InputProfiles {
         editablePinyin = scheme == InputScheme.PINYIN || scheme == InputScheme.DOUBLE_PINYIN || scheme == InputScheme.WORDS ||
             (scheme == InputScheme.EXTERNAL && (DoublePinyinSchemes.importedLayoutBase(id) ?: id) in editableExternalIds),
         editableStrokeCode = scheme == InputScheme.STROKE,
+        editableExternalCode = id == "snow_sipin",
         caseSensitiveCode = scheme == InputScheme.WORDS,
         kanaCase = scheme == InputScheme.ROMAJI,
         japaneseConversion = scheme == InputScheme.ROMAJI || scheme == InputScheme.KANA,

@@ -23,6 +23,16 @@ class PinyinEditBufferTest {
         assertFalse(PinyinEditBuffer.isStrokeCode("rime_ice"))
         assertFalse(com.kingzcheung.xime.settings.InputProfiles.describe("stroke").capabilities.editablePinyin)
     }
+    /** 冰雪四拼是外置方案：可以开 CyIME 原生的长按空格/点编码编辑条挪光标，但不参与拼音专属行为。 */
+    @Test fun snowSipinCodeIsEditableButStaysExternalNotPinyin() {
+        val profile = com.kingzcheung.xime.settings.InputProfiles.describe("snow_sipin")
+        assertTrue(PinyinEditBuffer.supports("snow_sipin"))
+        assertTrue(profile.capabilities.editableExternalCode)
+        assertTrue(profile.capabilities.editableCode)
+        assertFalse(profile.capabilities.editablePinyin)
+        assertFalse(profile.capabilities.editableStrokeCode)
+        assertFalse(PinyinEditBuffer.supports("wubi86"))
+    }
     @Test fun strokeCodeKeepsWildcardsAndEverySeparator() {
         assertEquals("hs*''h", PinyinEditBuffer.normalized("hs*''h", false, false, true))
         assertEquals("*h*", PinyinEditBuffer.normalized("*h*", false, false, true))
