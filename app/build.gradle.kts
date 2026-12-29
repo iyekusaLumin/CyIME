@@ -169,6 +169,8 @@ android {
         // The same preset lets `adb shell simpleperf` sample the app (tools/ime_lab/cpu_profile.py: where the CPU goes,
         // by thread and function). Every other package keeps the platform default: not profileable from the shell.
         manifestPlaceholders["profileableByShell"] = (providers.gradleProperty("devTools").orNull == "true").toString()
+        // 输入法服务名称由构建类型覆盖，保证系统输入法列表能区分官方版与共存版。
+        manifestPlaceholders["imeLabel"] = "CyIME"
     }
 
     signingConfigs {
@@ -225,6 +227,14 @@ android {
             initWith(getByName("release"))
             // :plugin-core 等 library 模块只有 debug/release，offline 变体回落到 release。
             matchingFallbacks += listOf("release")
+        }
+        // 共存包：与官方 CyIME 使用不同安装身份，可同时安装、各自保留数据；
+        // 用于带 host.rime 的增强版，不能覆盖官方包。
+        create("coexist") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".coexist"
+            matchingFallbacks += listOf("release")
+            manifestPlaceholders["imeLabel"] = "CyIME 共存版"
         }
     }
     compileOptions {
@@ -346,7 +356,11 @@ android.applicationVariants.all {
     val appName = "CyIME"
     outputs.all {
         val abi = filters.find { it.filterType.toString() == "ABI" }?.identifier ?: "universal"
-        val buildLabel = if (buildType.name == "debug") "-debug" else ""
+        val buildLabel = when (buildType.name) {
+            "debug" -> "-debug"
+            "coexist" -> "-coexist"
+            else -> ""
+        }
         val edition = if (providers.gradleProperty("bundleModels").orNull == "true") "-full" else ""
         (this as BaseVariantOutputImpl).outputFileName = "$appName-$versionName$edition$buildLabel-$abi.apk"
     }
