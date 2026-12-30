@@ -235,6 +235,8 @@ android {
             applicationIdSuffix = ".coexist"
             matchingFallbacks += listOf("release")
             manifestPlaceholders["imeLabel"] = "CyIME 共存版"
+            // 增强共存版使用独立版本名，避免和官方版本号混淆。
+            versionNameSuffix = ".1"
         }
     }
     compileOptions {
@@ -376,6 +378,10 @@ androidComponents {
                 output.versionCode.set(vc)
                 output.versionName.set(vn)
             }
+        }
+        if (variant.name == "coexist") {
+            // 独立递增版本号，允许覆盖安装旧版 com.cyletix.cyime.coexist，同时不占用官方发布号段。
+            variant.outputs.forEach { output -> output.versionCode.set(20261666) }
         }
     }
 }
